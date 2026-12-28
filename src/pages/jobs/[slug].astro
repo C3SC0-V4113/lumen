@@ -1,0 +1,13 @@
+---
+import { env } from 'cloudflare:workers';
+
+import { getDb } from '../../db';
+import JobDetail from '../../features/jobs/components/job-detail.astro';
+import JobNotFound from '../../features/jobs/components/job-not-found.astro';
+import { loadJob } from '../../features/jobs/server/views';
+
+const view = await loadJob(getDb(env.DB), 'en', Astro.params.slug);
+if (!view) Astro.response.status = 404;
+---
+
+{view ? <JobDetail lang="en" view={view} /> : <JobNotFound lang="en" />}

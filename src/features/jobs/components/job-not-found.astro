@@ -1,0 +1,17 @@
+---
+import ErrorPage from '../../../components/common/error-page.astro';
+import { getLocalizedPath, t, type Locale } from '../../../i18n';
+
+interface Props {
+  lang: Locale;
+}
+const { lang } = Astro.props;
+---
+
+<ErrorPage
+  lang={lang}
+  title={t(lang, 'jobs.notFound.title')}
+  description={t(lang, 'jobs.notFound.body')}
+  actionLabel={t(lang, 'jobs.notFound.cta')}
+  actionHref={getLocalizedPath('/jobs', lang)}
+/>

@@ -1,0 +1,64 @@
+import { listPublishedJobs } from './queries';
+import { getContentNotices } from '../../../i18n/content';
+import { readLocalized, type Locale } from '../../content/server/snapshots';
+import { jobSchema } from '../../content/shared/schemas';
+import { getApplyTarget, parseJobSlug } from '../shared/apply';
+
+import type { Db } from '../../../db';
+
+export type JobsIndexView = Awaited<ReturnType<typeof loadJobsIndex>>;
+export type JobView = NonNullable<Awaited<ReturnType<typeof loadJob>>>;
+
+/**
+ * What is public and its status come from the English source snapshot in every language; the
+ * localized snapshot only supplies text. A stale translation therefore cannot keep a closed role
+ * open, and drafts (never published, but guarded anyway) stay out.
+ */
+export async function loadJobsIndex(db: Db, lang: Locale) {
+  const [source, localized] = await Promise.all([
+    listPublishedJobs(db, 'en'),
+    lang === 'en' ? null : listPublishedJobs(db, lang),
+  ]);
+  const text = new Map((localized ?? source).map((job) => [job.slug, job]));
+  const jobs = source.flatMap((job) => {
+    const translated = text.get(job.slug);
+    if (!translated || job.status === 'draft') return [];
+    return [
+      {
+        ...translated,
+        status: job.status,
+        discipline: job.discipline,
+        closesAt: job.closesAt,
+        applyUrl: job.applyUrl,
+      },
+    ];
+  });
+  return {
+    open: jobs.filter((job) => job.status === 'open'),
+    past: jobs.filter((job) => job.status === 'closed' || job.status === 'filled'),
+    notices: getContentNotices(jobs),
+  };
+}
+
+export async function loadJob(db: Db, lang: Locale, rawSlug: unknown) {
+  const slug = parseJobSlug(rawSlug);
+  if (!slug) return null;
+  const source = await readLocalized(db, 'job', slug, 'en', jobSchema);
+  if (!source || source.data.status === 'draft') return null;
+  const text = lang === 'en' ? source : await readLocalized(db, 'job', slug, lang, jobSchema);
+  if (!text) return null;
+  const job = {
+    ...text.data,
+    status: source.data.status,
+    discipline: source.data.discipline,
+    closesAt: source.data.closesAt,
+    applyUrl: source.data.applyUrl,
+  };
+  return {
+    job,
+    fallback: text.fallback,
+    stale: text.stale,
+    apply: getApplyTarget(job.applyUrl),
+    notices: getContentNotices([text]),
+  };
+}
