@@ -65,14 +65,15 @@ const values = [
 
   <section
     id="team-results"
-    class="scroll-mt-4 px-5 py-10 md:px-8"
-    aria-labelledby="team-results-title"
+    class="scroll-mt-4 px-5 py-10 outline-none focus-visible:outline-3 focus-visible:-outline-offset-4 focus-visible:outline-focus md:px-8"
+    aria-labelledby="team-results-title team-results-count"
+    tabindex="-1"
   >
     <div class="mx-auto flex max-w-7xl flex-col gap-6">
       <h2 id="team-results-title" class="sr-only">
         {t(lang, 'team.results.label')}
       </h2>
-      <p role="status" class="font-medium text-muted-foreground">
+      <p id="team-results-count" role="status" class="font-medium text-muted-foreground">
         {getCountText(lang, {
           shown: view.shown.length,
           total: view.total,
