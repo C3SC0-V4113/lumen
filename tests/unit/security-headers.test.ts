@@ -32,10 +32,18 @@ describe('security headers', () => {
   it('keeps Base UI inline style hashes synchronized with the installed package', () => {
     const baseUiStyles = readFileSync('node_modules/@base-ui/react/utils/styles.js', 'utf8');
     const className = baseUiStyles.match(/DISABLE_SCROLLBAR_CLASS_NAME = '([^']+)'/)?.[1];
-    const cssTemplate = baseUiStyles.match(/children: `([^`]+)`/)?.[1];
+    const contentClassName = baseUiStyles.match(
+      /const SCROLL_AREA_CONTENT_CLASS_NAME = (?:exports\.\w+ = )?'([^']+)'/
+    )?.[1];
+    const scrollbarTemplate = baseUiStyles.match(/DISABLE_SCROLLBAR_CSS = `([^`]+)`/)?.[1];
+    const contentTemplate = baseUiStyles.match(/SCROLL_AREA_CONTENT_CSS = `([^`]+)`/)?.[1];
     expect(className, 'Base UI scrollbar class was not found').toBeDefined();
-    expect(cssTemplate, 'Base UI scrollbar stylesheet was not found').toBeDefined();
-    const css = cssTemplate!.replaceAll('${DISABLE_SCROLLBAR_CLASS_NAME}', className!);
+    expect(contentClassName, 'Base UI scroll area content class was not found').toBeDefined();
+    expect(scrollbarTemplate, 'Base UI scrollbar stylesheet was not found').toBeDefined();
+    expect(contentTemplate, 'Base UI scroll area content stylesheet was not found').toBeDefined();
+    const css =
+      scrollbarTemplate!.replaceAll('${DISABLE_SCROLLBAR_CLASS_NAME}', className!) +
+      contentTemplate!.replaceAll('${SCROLL_AREA_CONTENT_CLASS_NAME}', contentClassName!);
     const hash = createHash('sha256').update(css).digest('base64');
     const config = readFileSync('astro.config.mjs', 'utf8');
 

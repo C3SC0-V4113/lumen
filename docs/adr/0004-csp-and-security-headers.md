@@ -36,3 +36,8 @@ policy allows them. Source or dependency changes therefore require CSP review. T
 uses `'unsafe-hashes'` plus one hash, not `'unsafe-inline'`, so other style attributes remain
 blocked. Browser E2E verifies the language popup, home pages, and visible toast emit no CSP
 violations.
+
+Base UI 1.10 changed both hashes: the stylesheet now also carries a static Scroll Area content rule,
+and the hidden language input uses the pinned visually hidden style. Both are fixed strings from the
+package, so the hashes were replaced (the 1.9 hashes are no longer allowlisted). The unit test hashes
+the concatenated stylesheet from the installed package, and E2E hashes the rendered input style.
