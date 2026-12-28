@@ -10,11 +10,15 @@ interface Props extends React.ComponentProps<typeof Input> {
   hint?: TranslationKey;
   /** A dictionary key produced by the shared schema. */
   error?: string;
+  /** The id of a message about the whole form that this field should also announce. */
+  formMessageId?: string;
 }
 
-export function AuthField({ lang, label, hint, error, ...props }: Props) {
+export function AuthField({ lang, label, hint, error, formMessageId, ...props }: Props) {
   const id = useId();
-  const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ');
+  const describedBy = [formMessageId, hint && `${id}-hint`, error && `${id}-error`]
+    .filter(Boolean)
+    .join(' ');
   return (
     <Field data-invalid={error ? true : undefined}>
       <FieldLabel htmlFor={id}>{t(lang, label)}</FieldLabel>

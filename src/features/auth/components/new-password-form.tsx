@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { actions } from 'astro:actions';
+import { useId } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { Button } from '@/components/ui/button';
@@ -11,6 +12,8 @@ import { FormAlert } from './form-alert';
 import { useAuthForm } from './use-auth-form';
 import { newPasswordSchema } from '../shared/schemas';
 
+import type { FieldErrors } from '../shared/messages';
+
 interface Props {
   lang: Locale;
   purpose: 'invitation' | 'reset';
@@ -20,6 +23,8 @@ interface Props {
   /** Where the browser posts the form when the script has not loaded. */
   action: string;
   error: TranslationKey | null;
+  /** Set, like `error`, when a post without script was refused. */
+  fieldErrors: FieldErrors;
 }
 
 const purposes = {
@@ -27,12 +32,25 @@ const purposes = {
   reset: { action: actions.auth.resetPassword, submit: 'auth.reset.submit' },
 } as const;
 
-export function NewPasswordForm({ lang, purpose, csrf, token, email, action, error }: Props) {
+export function NewPasswordForm({
+  lang,
+  purpose,
+  csrf,
+  token,
+  email,
+  action,
+  error,
+  fieldErrors,
+}: Props) {
+  const alertId = useId();
   const { pending, formError, submit } = useAuthForm(purposes[purpose].action, error);
-  const { register, handleSubmit, formState } = useForm({
+  const { register, handleSubmit, setFocus, formState } = useForm({
     resolver: zodResolver(newPasswordSchema),
-    defaultValues: { csrf, token, password: '', confirmPassword: '' },
+    errors: fieldErrors,
+    defaultValues: { csrf, locale: lang, token, password: '', confirmPassword: '' },
   });
+
+  const onlyConfirmation = fieldErrors.confirmPassword !== undefined && !fieldErrors.password;
 
   return (
     <form
@@ -41,13 +59,14 @@ export function NewPasswordForm({ lang, purpose, csrf, token, email, action, err
       noValidate
       onSubmit={(event) => {
         const form = event.currentTarget;
-        void handleSubmit(() => submit(form))(event);
+        void handleSubmit(() => submit(form, () => setFocus('password')))(event);
       }}
     >
       <input type="hidden" {...register('csrf')} value={csrf} />
+      <input type="hidden" {...register('locale')} value={lang} />
       <input type="hidden" {...register('token')} value={token} />
       <FieldGroup>
-        {formError && <FormAlert lang={lang} message={formError} />}
+        {formError && <FormAlert id={alertId} lang={lang} message={formError} />}
         <AuthField
           lang={lang}
           label="auth.field.email"
@@ -64,7 +83,9 @@ export function NewPasswordForm({ lang, purpose, csrf, token, email, action, err
           type="password"
           autoComplete="new-password"
           required
+          autoFocus={error !== null && !onlyConfirmation}
           error={formState.errors.password?.message}
+          formMessageId={formError ? alertId : undefined}
         />
         <AuthField
           {...register('confirmPassword')}
@@ -73,6 +94,7 @@ export function NewPasswordForm({ lang, purpose, csrf, token, email, action, err
           type="password"
           autoComplete="new-password"
           required
+          autoFocus={onlyConfirmation}
           error={formState.errors.confirmPassword?.message}
         />
         <Button type="submit" size="touch" disabled={pending}>

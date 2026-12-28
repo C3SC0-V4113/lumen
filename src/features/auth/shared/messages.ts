@@ -20,3 +20,27 @@ export function authErrorKey(code: string): TranslationKey {
       return 'auth.error.generic';
   }
 }
+
+const fieldMessages: readonly string[] = [
+  'auth.error.email',
+  'auth.error.passwordRequired',
+  'auth.error.passwordShort',
+  'auth.error.passwordLong',
+  'auth.error.passwordMismatch',
+] satisfies TranslationKey[];
+
+type FieldName = 'email' | 'password' | 'confirmPassword';
+export type FieldErrors = Partial<Record<FieldName, { type: 'server'; message: TranslationKey }>>;
+
+/**
+ * The field errors of a refused form post, in the shape React Hook Form takes. Only known fields and
+ * known messages pass, so nothing else from a validation error can reach the page.
+ */
+export function knownFieldErrors(fields: Partial<Record<string, string[]>>): FieldErrors {
+  const errors: FieldErrors = {};
+  for (const name of ['email', 'password', 'confirmPassword'] as const) {
+    const message = fields[name]?.find((key) => fieldMessages.includes(key));
+    if (message) errors[name] = { type: 'server', message: message as TranslationKey };
+  }
+  return errors;
+}

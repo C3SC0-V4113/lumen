@@ -11,7 +11,8 @@ interface ActionOutcome {
 
 /**
  * Runs an auth action from a validated form. On success the browser loads the next page, so the
- * form stays pending until then and cannot be sent twice.
+ * form stays pending until then and cannot be sent twice. After a refusal `focusField` runs,
+ * because the disabled button lost the focus. The alert announces the message by itself.
  */
 export function useAuthForm(
   action: (data: FormData) => Promise<ActionOutcome>,
@@ -20,20 +21,23 @@ export function useAuthForm(
   const [pending, setPending] = useState(false);
   const [formError, setFormError] = useState(initialError);
 
-  async function submit(form: HTMLFormElement) {
+  async function submit(form: HTMLFormElement, focusField: () => void) {
     setPending(true);
     setFormError(null);
+    let refusal: TranslationKey;
     try {
       const { data, error } = await action(new FormData(form));
       if (data) {
         window.location.assign(data.location);
         return;
       }
-      setFormError(authErrorKey(error?.code ?? ''));
+      refusal = authErrorKey(error?.code ?? '');
     } catch {
-      setFormError('auth.error.generic');
+      refusal = 'auth.error.generic';
     }
+    setFormError(refusal);
     setPending(false);
+    focusField();
   }
 
   return { pending, formError, submit };

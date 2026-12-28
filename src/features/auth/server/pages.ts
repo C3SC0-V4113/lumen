@@ -1,11 +1,11 @@
-import { actions } from 'astro:actions';
+import { actions, isInputError, type ActionError } from 'astro:actions';
 
 import { getLocalizedPath, type Locale, type TranslationKey } from '@/i18n';
 
 import { issueCsrfToken } from './csrf';
 import { findInvitationEmail, findPasswordResetEmail } from './links';
 import { authEnvironment, getCurrentUser, logAuthFailure } from './request';
-import { authErrorKey } from '../shared/messages';
+import { authErrorKey, knownFieldErrors, type FieldErrors } from '../shared/messages';
 
 import type { AstroGlobal } from 'astro';
 
@@ -13,13 +13,35 @@ interface FormProps {
   csrf: string;
   action: string;
   error: TranslationKey | null;
+  fieldErrors: FieldErrors;
 }
 
-export type SignInPage = { kind: 'unavailable' } | { kind: 'form'; form: FormProps };
+export type SignInPage =
+  { kind: 'unavailable' } | { kind: 'form'; form: FormProps & { email: string } };
 export type NewPasswordPage =
   | { kind: 'unavailable' }
   | { kind: 'invalid' }
   | { kind: 'form'; form: FormProps & { token: string; email: string } };
+
+/** What a form post without script has to show again. The password is never part of it. */
+function refusal(error: ActionError | undefined) {
+  return {
+    error: error ? authErrorKey(error.code) : null,
+    fieldErrors: error && isInputError(error) ? knownFieldErrors(error.fields) : {},
+  };
+}
+
+/** The address from a refused post, so that it does not have to be typed again. */
+async function submittedEmail(request: Request, error: ActionError | undefined) {
+  if (!error || error.code === 'CONTENT_TOO_LARGE') return '';
+  try {
+    // A copy, because the React renderer reads the body of the same request.
+    const email = (await request.clone().formData()).get('email');
+    return typeof email === 'string' ? email.slice(0, 254) : '';
+  } catch {
+    return '';
+  }
+}
 
 /**
  * Prepares the sign-in page. Returns a redirect when there is already a session, or when a plain
@@ -44,7 +66,8 @@ export async function loadSignInPage(
     form: {
       csrf: issueCsrfToken(astro.cookies, environment.secret, 'sign-in', environment.secure),
       action: String(actions.auth.signIn),
-      error: result?.error ? authErrorKey(result.error.code) : null,
+      ...refusal(result?.error),
+      email: await submittedEmail(astro.request, result?.error),
     },
   };
 }
@@ -96,7 +119,7 @@ export async function loadNewPasswordPage(
     form: {
       csrf: issueCsrfToken(astro.cookies, environment.secret, link.csrf, environment.secure),
       action: `?${query}`,
-      error: result?.error ? authErrorKey(result.error.code) : null,
+      ...refusal(result?.error),
       token,
       email,
     },
