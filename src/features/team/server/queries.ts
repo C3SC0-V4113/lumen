@@ -42,3 +42,13 @@ export async function getPublishedMember(db: Db, slug: string, locale: Locale) {
     next: team[index + 1]?.slug ?? null,
   };
 }
+
+/**
+ * Whether a person's page is public in a locale: on the English roster and readable under the
+ * stale policy. Reads two snapshots, with no credits or neighbours, for hreflang.
+ */
+export async function isMemberPublic(db: Db, slug: string, locale: Locale) {
+  const source = await readLocalized(db, 'team_list', 'team', 'en', teamListSchema);
+  if (!source?.data.members.some((entry) => entry.slug === slug)) return false;
+  return (await readLocalized(db, 'team_member', slug, locale, memberSchema)) !== null;
+}
