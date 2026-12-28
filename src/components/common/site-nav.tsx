@@ -1,3 +1,4 @@
+import { cn } from 'cn';
 import { Menu } from 'lucide-react';
 
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -17,15 +18,7 @@ const nav = [
   ['site.nav.pressKit', '/press-kit'],
 ] as const;
 
-function NavLinks({
-  lang,
-  pathname,
-  wishlist = false,
-}: {
-  lang: Locale;
-  pathname: string;
-  wishlist?: boolean;
-}) {
+function NavLinks({ lang, pathname }: { lang: Locale; pathname: string }) {
   return (
     <NavigationMenuList role="list" className="flex-col items-stretch md:flex-row">
       {nav.map(([key, href]) => {
@@ -45,16 +38,6 @@ function NavLinks({
           </NavigationMenuItem>
         );
       })}
-      {wishlist && (
-        <NavigationMenuItem className="mt-2">
-          <a
-            className={buttonVariants({ variant: 'lamp', size: 'touch' })}
-            href={getLocalizedPath('/driftlight', lang) + '#wishlist'}
-          >
-            {t(lang, 'home.wishlist')}
-          </a>
-        </NavigationMenuItem>
-      )}
     </NavigationMenuList>
   );
 }
@@ -83,14 +66,23 @@ export function SiteNav({ lang, pathname }: { lang: Locale; pathname: string }) 
               <SheetHeader>
                 <SheetTitle>{t(lang, 'site.nav.menu')}</SheetTitle>
               </SheetHeader>
-              <div className="px-2">
+              <div className="flex min-w-0 flex-col gap-4 px-2">
                 <NavigationMenu
                   aria-label={t(lang, 'site.nav.label')}
                   orientation="vertical"
                   className="max-w-none flex-none justify-start"
                 >
-                  <NavLinks lang={lang} pathname={pathname} wishlist />
+                  <NavLinks lang={lang} pathname={pathname} />
                 </NavigationMenu>
+                <a
+                  className={cn(
+                    buttonVariants({ variant: 'lamp', size: 'touch' }),
+                    'h-auto py-2 text-center whitespace-normal'
+                  )}
+                  href={getLocalizedPath('/driftlight', lang) + '#wishlist'}
+                >
+                  {t(lang, 'home.wishlist')}
+                </a>
               </div>
             </div>
           </SheetContent>
