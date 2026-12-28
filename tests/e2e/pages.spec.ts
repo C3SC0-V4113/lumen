@@ -1,0 +1,371 @@
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+
+const noOverflow = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+
+const publicPaths = ['/driftlight', '/jobs', '/jobs/technical-sound-designer', '/press-kit'];
+
+async function crawl(request: APIRequestContext) {
+  const seen = new Set<string>();
+  const queue = ['/', '/es'];
+  const failures: string[] = [];
+  while (queue.length > 0 && seen.size < 150) {
+    const path = queue.shift()!;
+    if (seen.has(path)) continue;
+    seen.add(path);
+    const response = await request.get(path);
+    if (response.status() !== 200) {
+      failures.push(`${response.status()} ${path}`);
+      continue;
+    }
+    const html = await response.text();
+    for (const match of html.matchAll(/<a\b[^>]*\shref="([^"]+)"/gu)) {
+      const href = match[1]!.replace(/&amp;/gu, '&');
+      if (!href.startsWith('/') || href.startsWith('//')) continue;
+      const target = href.split('#')[0]!;
+      if (target && !target.startsWith('/cms')) queue.push(target);
+    }
+  }
+  return { seen, failures };
+}
+
+test.describe('Driftlight', () => {
+  test('describes the game and has the wishlist target without inventing links', async ({
+    page,
+  }) => {
+    await page.goto('/driftlight');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Driftlight');
+    await expect(page.locator('#wishlist')).toBeVisible();
+    await expect(page.locator('#wishlist')).toContainText('not available yet');
+    await expect(page.locator('#wishlist a')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Roadmap' })).toBeVisible();
+    await expect(
+      page.getByRole('list', { name: 'Roadmap milestones' }).getByRole('listitem')
+    ).toHaveCount(4);
+    await expect(page.getByRole('heading', { level: 3 }).first()).toBeVisible();
+    await page.goto('/es/driftlight');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+    await expect(page.getByRole('heading', { name: 'Hoja de ruta' })).toBeVisible();
+    await expect(page.locator('#wishlist')).toContainText('aún no están disponibles');
+  });
+
+  test('the header wishlist link lands on the target', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/team');
+    await page.locator('header').getByRole('link', { name: 'Wishlist Driftlight' }).click();
+    await expect(page).toHaveURL(/\/driftlight#wishlist$/);
+    await expect(page.locator('#wishlist')).toBeInViewport();
+  });
+});
+
+test.describe('Jobs', () => {
+  test('lists open roles first and past roles apart, in both languages', async ({ page }) => {
+    await page.goto('/jobs');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Join the studio');
+    const open = page.getByRole('region', { name: 'Open roles' });
+    await expect(open.getByRole('link')).toHaveCount(1);
+    await expect(open).toContainText('Technical sound designer');
+    const past = page.getByRole('region', { name: 'Past roles' });
+    await expect(past.getByRole('link')).toHaveCount(2);
+    await expect(past).toContainText('Closed');
+    await expect(past).toContainText('Filled');
+    await expect(page.getByText('Gameplay programmer')).toHaveCount(0);
+    await page.goto('/es/jobs');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Únete al estudio');
+    await expect(page.getByRole('region', { name: 'Vacantes anteriores' })).toContainText(
+      'Cerrada'
+    );
+  });
+
+  test('shows the deadline and how to apply on an open role', async ({ page }) => {
+    await page.goto('/jobs/technical-sound-designer');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Technical sound designer');
+    await expect(page.getByText('Closes November 30, 2026')).toBeVisible();
+    const apply = page.getByRole('link', { name: /Apply for this role/ });
+    await expect(apply).toHaveAttribute(
+      'href',
+      'https://example.com/jobs/technical-sound-designer'
+    );
+    await expect(apply).toHaveAttribute('rel', 'noopener noreferrer');
+    await page.goto('/es/jobs/technical-sound-designer');
+    await expect(page.getByText('Cierra el 30 de noviembre de 2026')).toBeVisible();
+  });
+
+  test('explains closed and filled roles instead of offering to apply', async ({ page }) => {
+    await page.goto('/jobs/qa-tester');
+    await expect(page.getByText('Applications for this role are closed.')).toBeVisible();
+    await expect(page.getByRole('link', { name: /Apply/ })).toHaveCount(0);
+    await page.goto('/jobs/concept-artist');
+    await expect(page.getByText('This role has been filled.')).toBeVisible();
+  });
+
+  test('answers draft, unknown and malformed roles with a real 404', async ({ request, page }) => {
+    for (const path of [
+      '/jobs/gameplay-programmer',
+      '/es/jobs/gameplay-programmer',
+      '/jobs/nobody',
+      '/jobs/..%2Fetc',
+      '/jobs/QA-Tester',
+    ]) {
+      expect((await request.get(path)).status(), path).toBe(404);
+    }
+    await page.goto('/es/jobs/nobody');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('No encontramos esa vacante');
+    await page.getByRole('link', { name: 'Ver todas las vacantes' }).click();
+    await expect(page).toHaveURL('/es/jobs');
+  });
+});
+
+test.describe('Press kit', () => {
+  test('shows the facts and descriptions as selectable text without JavaScript', async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    try {
+      const page = await context.newPage();
+      await page.goto('/press-kit');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Driftlight press kit');
+      await expect(page.getByText('Lumen, a remote studio of 23 people')).toBeVisible();
+      await expect(page.getByRole('link', { name: 'press@lumen.example' })).toHaveAttribute(
+        'href',
+        'mailto:press@lumen.example'
+      );
+      const selectable = await page
+        .locator('section[aria-labelledby="press-about"] p')
+        .first()
+        .evaluate((element) => getComputedStyle(element).userSelect);
+      expect(selectable).not.toBe('none');
+      await expect(page.locator('main').getByRole('button')).toHaveCount(0);
+      await expect(page.getByRole('link', { name: /download|\.zip/i })).toHaveCount(0);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test('copies each description and announces it', async ({ page }) => {
+    await page.addInitScript(() => {
+      (window as Window & { __copied?: string[] }).__copied = [];
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: (text: string) => {
+            (window as Window & { __copied?: string[] }).__copied!.push(text);
+            return Promise.resolve();
+          },
+        },
+      });
+    });
+    await page.goto('/press-kit');
+    await page.getByRole('button', { name: 'Copy short description' }).click();
+    await expect(page.getByText('Copied to the clipboard').first()).toBeVisible();
+    await page.getByRole('button', { name: 'Copy long description' }).click();
+    const copied = await page.evaluate(() => (window as Window & { __copied?: string[] }).__copied);
+    expect(copied?.[0]).toContain('Tend a floating lighthouse');
+    expect(copied?.[1]).toContain('bring light back to a dark coast');
+  });
+
+  test('reports a copy failure instead of staying silent', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: () => Promise.reject(new Error('denied')) },
+      });
+    });
+    await page.goto('/es/press-kit');
+    await page.getByRole('button', { name: 'Copiar descripción corta' }).click();
+    await expect(page.getByText('No se pudo copiar').first()).toBeVisible();
+  });
+});
+
+test.describe('errors', () => {
+  test('serves localized not-found pages with the right status and no canonical', async ({
+    page,
+  }) => {
+    const english = await page.goto('/nowhere');
+    expect(english?.status()).toBe(404);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found');
+    await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
+    await expect(page.locator('link[rel="alternate"]')).toHaveCount(0);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+    await page.getByRole('link', { name: 'Return home' }).click();
+    await expect(page).toHaveURL('/');
+    const spanish = await page.goto('/es/nowhere/deep');
+    expect(spanish?.status()).toBe(404);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Página no encontrada');
+    await expect(page.getByRole('link', { name: 'Volver al inicio' })).toHaveAttribute(
+      'href',
+      '/es'
+    );
+  });
+
+  test('serves the 500 page with the public layout and the right status', async ({ page }) => {
+    const response = await page.goto('/500');
+    expect(response?.status()).toBe(500);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Something went wrong');
+    await expect(page.getByRole('contentinfo')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Return home' })).toHaveAttribute('href', '/');
+    await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
+  });
+});
+
+test.describe('SEO', () => {
+  test('keeps every non-production environment out of search', async ({ request, page }) => {
+    const robots = await request.get('/robots.txt');
+    expect(await robots.text()).toBe('User-agent: *\nDisallow: /\n');
+    for (const path of ['/', '/team', '/jobs', '/sitemap.xml', '/robots.txt']) {
+      const response = await request.get(path);
+      expect(response.headers()['x-robots-tag'], path).toBe('noindex, nofollow');
+    }
+    await page.goto('/driftlight');
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+      'content',
+      'noindex, nofollow'
+    );
+  });
+
+  test('adds canonical, alternates and Open Graph text tags to content pages', async ({ page }) => {
+    for (const path of publicPaths) {
+      await page.goto(path);
+      await expect(page.locator('link[rel="canonical"]'), path).toHaveCount(1);
+      await expect(page.locator('link[rel="alternate"][hreflang="es"]'), path).toHaveCount(1);
+      await expect(page.locator('link[rel="alternate"][hreflang="x-default"]'), path).toHaveCount(
+        1
+      );
+      for (const property of ['og:title', 'og:description', 'og:url', 'og:type']) {
+        await expect(
+          page.locator(`meta[property="${property}"]`),
+          `${path} ${property}`
+        ).toHaveCount(1);
+      }
+      await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
+        'content',
+        await page.title()
+      );
+    }
+  });
+
+  test('publishes a sitemap with alternates from published content only', async ({ request }) => {
+    const response = await request.get('/sitemap.xml');
+    expect(response.status()).toBe(200);
+    expect(response.headers()['content-type']).toContain('application/xml');
+    const xml = await response.text();
+    for (const path of [
+      '/team/kai-moreno',
+      '/es/team/kai-moreno',
+      '/jobs/technical-sound-designer',
+      '/driftlight',
+      '/press-kit',
+      '/jobs/qa-tester',
+    ]) {
+      expect(xml, path).toContain(`${path}</loc>`);
+    }
+    expect(xml).toContain('hreflang="es"');
+    expect(xml).not.toContain('gameplay-programmer');
+    expect(xml).not.toContain('/cms');
+  });
+});
+
+test.describe('navigation', () => {
+  test('every internal link reachable from Home and Home in Spanish resolves', async ({
+    request,
+  }) => {
+    const { seen, failures } = await crawl(request);
+    expect(failures).toEqual([]);
+    for (const path of [
+      '/driftlight',
+      '/jobs',
+      '/press-kit',
+      '/team',
+      '/es/driftlight',
+      '/es/jobs',
+      '/es/press-kit',
+      '/es/team',
+    ]) {
+      expect(seen.has(path), path).toBe(true);
+    }
+  });
+
+  test('footer reaches every public page without JavaScript at 390px', async ({ browser }) => {
+    const context = await browser.newContext({
+      javaScriptEnabled: false,
+      viewport: { width: 390, height: 800 },
+    });
+    try {
+      const page = await context.newPage();
+      await page.goto('/');
+      const footer = page.getByRole('navigation', { name: 'Footer' });
+      await expect(footer.getByRole('link')).toHaveCount(5);
+      for (const [name, url] of [
+        ['Driftlight', '/driftlight'],
+        ['Team', '/team'],
+        ['Jobs', '/jobs'],
+        ['Press kit', '/press-kit'],
+      ] as const) {
+        await page.goto('/');
+        await footer.getByRole('link', { name, exact: true }).click();
+        await expect(page).toHaveURL(url);
+      }
+      await page.goto('/es');
+      await expect(
+        page
+          .getByRole('navigation', { name: 'Pie de página' })
+          .getByRole('link', { name: 'Empleo' })
+      ).toBeVisible();
+    } finally {
+      await context.close();
+    }
+  });
+
+  test('gives every navigation landmark its own name', async ({ page }) => {
+    for (const path of [
+      '/',
+      '/driftlight',
+      '/jobs',
+      '/jobs/technical-sound-designer',
+      '/press-kit',
+      '/es/jobs',
+    ]) {
+      await page.goto(path);
+      const names = await page.evaluate(() =>
+        [...document.querySelectorAll('nav, [role="navigation"]')].map(
+          (element) => element.getAttribute('aria-label') ?? ''
+        )
+      );
+      expect(names.every(Boolean), path).toBe(true);
+      expect(new Set(names).size, `${path} ${names.join(',')}`).toBe(names.length);
+    }
+  });
+});
+
+test.describe('quality', () => {
+  test('raises no CSP violations on the new pages', async ({ page }) => {
+    for (const path of [...publicPaths, '/es/press-kit', '/nowhere']) {
+      const violations: string[] = [];
+      page.on('console', (message) => {
+        if (/content security policy/i.test(message.text())) violations.push(message.text());
+      });
+      await page.goto(path);
+      await page.waitForLoadState('load');
+      expect(violations, path).toEqual([]);
+      page.removeAllListeners('console');
+    }
+  });
+
+  test('does not overflow at 320px', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    for (const path of [
+      '/es/driftlight',
+      '/es/jobs',
+      '/es/jobs/technical-sound-designer',
+      '/es/jobs/qa-tester',
+      '/es/press-kit',
+      '/es/nowhere',
+      '/driftlight',
+      '/press-kit',
+    ]) {
+      await page.goto(path);
+      expect(await noOverflow(page), path).toBe(true);
+    }
+  });
+});

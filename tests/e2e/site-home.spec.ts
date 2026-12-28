@@ -287,7 +287,8 @@ test.describe('site navigation', () => {
     await expect(nav).toBeVisible();
     await expect(nav.getByRole('link')).toHaveText(['Driftlight', 'Team', 'Press kit']);
     await expect(nav.getByRole('link', { name: 'Team' })).toHaveAttribute('href', '/team');
-    await expect(page.getByRole('navigation')).toHaveCount(1);
+    await expect(page.getByRole('navigation')).toHaveCount(2);
+    await expect(page.getByRole('navigation', { name: 'Footer' })).toBeVisible();
     await context.close();
   });
 
