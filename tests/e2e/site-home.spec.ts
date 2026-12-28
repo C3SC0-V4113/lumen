@@ -433,3 +433,35 @@ test.describe('site navigation', () => {
     });
   }
 });
+
+test('aligns the header with the content edges at 1440px', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/team');
+  const edges = await page.evaluate(() => {
+    const rect = (selector: string) => document.querySelector(selector)?.getBoundingClientRect();
+    return {
+      logo: rect('header a[aria-label]')?.left ?? rect('header a')?.left,
+      content: rect('#team-title')?.left,
+      cta: rect('header a.bg-lamp')?.right,
+      right: rect('#team-results ul')?.right,
+    };
+  });
+  expect(Math.abs((edges.logo ?? 0) - (edges.content ?? 1))).toBeLessThanOrEqual(1);
+  expect(Math.abs((edges.cta ?? 0) - (edges.right ?? 1))).toBeLessThanOrEqual(1);
+});
+
+test('the light hero sea reaches the bottom of the hero at every width', async ({ page }) => {
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    await page.evaluate(() => localStorage.setItem('lumen:site:theme', 'light'));
+    await page.reload();
+    const gap = await page.evaluate(() => {
+      const hero = document.querySelector('[data-hero="scene"]')?.getBoundingClientRect();
+      const sea = document.querySelector('[data-hero="wave-c"]')?.getBoundingClientRect();
+      return hero && sea ? Math.abs(hero.bottom - sea.bottom) : Number.POSITIVE_INFINITY;
+    });
+    // The wave animates with a small vertical scale, so allow a few pixels.
+    expect(gap, `width ${width}`).toBeLessThanOrEqual(6);
+  }
+});
