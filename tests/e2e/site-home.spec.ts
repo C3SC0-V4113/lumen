@@ -291,25 +291,145 @@ test.describe('site navigation', () => {
     await context.close();
   });
 
-  for (const [path, label, team, openMenu, menu] of [
-    ['/', 'Main', 'Team', 'Open menu', 'Menu'],
-    ['/es', 'Principal', 'Equipo', 'Abrir menú', 'Menú'],
-  ] as const) {
-    test(`mobile menu lists the links at ${path}`, async ({ page }) => {
-      await page.setViewportSize({ width: 390, height: 844 });
-      await page.goto(path);
-      await page.getByRole('button', { name: openMenu }).click();
-      const dialog = page.getByRole('dialog', { name: menu });
-      await expect(dialog).toBeVisible();
-      const nav = dialog.getByRole('navigation', { name: label });
-      await expect(nav.getByRole('link')).toHaveCount(4);
-      const link = nav.getByRole('link', { name: team });
-      await expect(link).toBeVisible();
-      expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-      await expect(nav.getByRole('link', { name: /Driftlight/ }).last()).toHaveAttribute(
-        'href',
-        /#wishlist$/
+  const locales = [
+    {
+      path: '/',
+      label: 'Main',
+      openMenu: 'Open menu',
+      menu: 'Menu',
+      links: [
+        ['Driftlight', '/driftlight'],
+        ['Team', '/team'],
+        ['Press kit', '/press-kit'],
+      ],
+      cta: ['Wishlist Driftlight', '/driftlight#wishlist'],
+    },
+    {
+      path: '/es',
+      label: 'Principal',
+      openMenu: 'Abrir menú',
+      menu: 'Menú',
+      links: [
+        ['Driftlight', '/es/driftlight'],
+        ['Equipo', '/es/team'],
+        ['Prensa', '/es/press-kit'],
+      ],
+      cta: ['Añadir Driftlight a deseados', '/es/driftlight#wishlist'],
+    },
+  ] as const;
+
+  async function settled(read: () => Promise<string>) {
+    let previous = '';
+    await expect
+      .poll(async () => {
+        const value = await read();
+        const stable = value === previous;
+        previous = value;
+        return stable;
+      })
+      .toBe(true);
+  }
+
+  async function openMobileMenu(page: Page, locale: (typeof locales)[number], width: number) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(locale.path);
+    const trigger = page.getByRole('button', { name: locale.openMenu });
+    await trigger.click();
+    const dialog = page.getByRole('dialog', { name: locale.menu });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).not.toHaveAttribute('data-starting-style');
+    await settled(async () => JSON.stringify(await dialog.boundingBox()));
+    return { trigger, dialog };
+  }
+
+  for (const locale of locales) {
+    test(`mobile menu links and wishlist at ${locale.path}`, async ({ page }) => {
+      const { dialog } = await openMobileMenu(page, locale, 390);
+      const nav = dialog.getByRole('navigation', { name: locale.label });
+      await expect(nav.getByRole('list')).toHaveCount(1);
+      await expect(nav.getByRole('link')).toHaveCount(3);
+      for (const [name, href] of locale.links) {
+        const link = nav.getByRole('link', { name, exact: true });
+        await expect(link).toHaveAttribute('href', href);
+        expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      }
+      const cta = dialog.getByRole('link', { name: locale.cta[0], exact: true });
+      await expect(cta).toHaveAttribute('href', locale.cta[1]);
+      expect((await cta.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    });
+
+    test(`mobile menu reflows at 320px at ${locale.path}`, async ({ page }) => {
+      const { dialog } = await openMobileMenu(page, locale, 320);
+      const sheet = await dialog.boundingBox();
+      expect(sheet).not.toBeNull();
+      const names = [...locale.links.map(([name]) => name), locale.cta[0]];
+      for (const name of names) {
+        const box = await dialog.getByRole('link', { name, exact: true }).boundingBox();
+        expect(box, name).not.toBeNull();
+        expect(box!.x, `${name} left`).toBeGreaterThanOrEqual(sheet!.x);
+        expect(box!.x + box!.width, `${name} right`).toBeLessThanOrEqual(sheet!.x + sheet!.width);
+        expect(box!.height, `${name} height`).toBeGreaterThanOrEqual(44);
+      }
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth
       );
+      expect(overflow).toBeLessThanOrEqual(0);
+    });
+
+    test(`Escape closes the mobile menu and restores focus at ${locale.path}`, async ({ page }) => {
+      const { trigger, dialog } = await openMobileMenu(page, locale, 390);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(trigger).toBeFocused();
+    });
+  }
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`open-roles CTA keeps AA contrast at rest and on hover in ${theme}`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto('/');
+      await page.evaluate((value) => localStorage.setItem('lumen:site:theme', value), theme);
+      await page.reload();
+      const cta = page.getByRole('link', { name: 'See open roles' });
+      const measure = () =>
+        cta.evaluate((element) => {
+          const context = document.createElement('canvas').getContext('2d')!;
+          const rgba = (value: string) => {
+            context.clearRect(0, 0, 1, 1);
+            context.fillStyle = '#000';
+            context.fillStyle = value;
+            context.fillRect(0, 0, 1, 1);
+            const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+            return { r, g, b, a: a / 255 };
+          };
+          const chain: Element[] = [];
+          for (let node: Element | null = element; node; node = node.parentElement)
+            chain.unshift(node);
+          let backdrop = { r: 255, g: 255, b: 255 };
+          for (const node of chain) {
+            const { a, ...color } = rgba(getComputedStyle(node).backgroundColor);
+            backdrop = {
+              r: color.r * a + backdrop.r * (1 - a),
+              g: color.g * a + backdrop.g * (1 - a),
+              b: color.b * a + backdrop.b * (1 - a),
+            };
+          }
+          const text = rgba(getComputedStyle(element).color);
+          const luminance = ({ r, g, b }: { r: number; g: number; b: number }) =>
+            [r, g, b]
+              .map((value) => {
+                const channel = value / 255;
+                return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+              })
+              .reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
+          const [high, low] = [luminance(text), luminance(backdrop)].sort((a, b) => b - a);
+          return (high + 0.05) / (low + 0.05);
+        });
+      await cta.scrollIntoViewIfNeeded();
+      expect(await measure(), `${theme} rest`).toBeGreaterThanOrEqual(4.5);
+      await cta.hover();
+      await settled(async () => String(await measure()));
+      expect(await measure(), `${theme} hover`).toBeGreaterThanOrEqual(4.5);
     });
   }
 });
