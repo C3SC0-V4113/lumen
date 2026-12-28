@@ -25,6 +25,8 @@ describe('needsSession', () => {
     '/%5Ccms',
     '/cms/nothing-here',
     '/API/auth/get-session',
+    '/es/api',
+    '/es/API/x',
   ])('closes %s even when no route matched', (path) => {
     expect(page('/404', path)).toBe(true);
   });

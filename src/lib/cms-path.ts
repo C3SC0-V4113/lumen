@@ -22,9 +22,9 @@ export function isCmsPath(pathname: string) {
   return /^(?:\/es)?\/cms(?:\/|$)/.test(lenientPath(pathname));
 }
 
-/** API routes have no language prefix. */
+/** API routes need no language prefix, but one under it would be just as private. */
 export function isApiPath(pathname: string) {
-  return /^\/api(?:\/|$)/.test(lenientPath(pathname));
+  return /^(?:\/es)?\/api(?:\/|$)/.test(lenientPath(pathname));
 }
 
 /** Actions answer at `/_actions/…`, or on the page itself when the browser posts a plain form. */
