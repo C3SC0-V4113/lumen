@@ -330,9 +330,15 @@ test.describe('site navigation', () => {
       .toBe(true);
   }
 
-  async function openMobileMenu(page: Page, locale: (typeof locales)[number], width: number) {
-    await page.setViewportSize({ width, height: 844 });
+  async function openMobileMenu(
+    page: Page,
+    locale: (typeof locales)[number],
+    width: number,
+    height = 844
+  ) {
+    await page.setViewportSize({ width, height });
     await page.goto(locale.path);
+    await expect(page.locator('astro-island[component-url*="site-nav"]:not([ssr])')).toHaveCount(1);
     const trigger = page.getByRole('button', { name: locale.openMenu });
     await trigger.click();
     const dialog = page.getByRole('dialog', { name: locale.menu });
@@ -374,6 +380,27 @@ test.describe('site navigation', () => {
         () => document.documentElement.scrollWidth - window.innerWidth
       );
       expect(overflow).toBeLessThanOrEqual(0);
+    });
+
+    test(`mobile menu CTA stays reachable on a 320x256 viewport at ${locale.path}`, async ({
+      page,
+    }) => {
+      const { dialog } = await openMobileMenu(page, locale, 320, 256);
+      const cta = dialog.getByRole('link', { name: locale.cta[0], exact: true });
+      await cta.focus();
+      await expect
+        .poll(async () => {
+          const box = await cta.boundingBox();
+          const viewport = page.viewportSize()!;
+          return (
+            !!box &&
+            box.y >= 0 &&
+            box.y + box.height <= viewport.height &&
+            box.x >= 0 &&
+            box.x + box.width <= viewport.width
+          );
+        })
+        .toBe(true);
     });
 
     test(`Escape closes the mobile menu and restores focus at ${locale.path}`, async ({ page }) => {
