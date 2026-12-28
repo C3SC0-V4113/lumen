@@ -198,7 +198,8 @@ for (const lang of ['en', 'es'] as const) {
     await expect(secret).toHaveAccessibleDescription(new RegExp(text.passwordError));
 
     await submitSignIn(page, 'editor@e2e.test', 'not the password', lang);
-    await expect(page.getByRole('alert')).toContainText(text.wrong);
+    // By its text: until the browser navigates, the previous page's field errors are alerts too.
+    await expect(page.getByRole('alert').filter({ hasText: text.wrong })).toBeVisible();
     await expect(email).toHaveValue('editor@e2e.test');
     await expect(secret).toHaveValue('');
     await expect(secret).toBeFocused();
