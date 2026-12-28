@@ -14,7 +14,7 @@ import {
 } from '@/db/schema';
 import { canSomewhere, scopeOf, type Subject } from '@/features/auth/shared/permissions';
 
-import type { NavCounts } from '../shared/navigation';
+import type { CountedSection, NavCounts } from '../shared/navigation';
 import type { Db } from '@/db';
 import type { entityTypes, locales } from '@/db/enums';
 
@@ -64,18 +64,20 @@ export interface Overview {
   profile: { state: PublicationState | null } | null;
 }
 
-/** The numbers beside the menu, in one query. */
-export async function getNavCounts(db: Db): Promise<NavCounts> {
-  const [row] = await db
-    .select({
-      pages: db.$count(page),
-      team: db.$count(teamMember),
-      games: db.$count(game),
-      jobs: db.$count(job),
-      media: db.$count(mediaAsset),
-      people: db.$count(user, eq(user.active, true)),
-    })
-    .from(sql`(select 1)`);
+const counters: Record<CountedSection, (db: Db) => ReturnType<Db['$count']>> = {
+  pages: (db) => db.$count(page),
+  team: (db) => db.$count(teamMember),
+  games: (db) => db.$count(game),
+  jobs: (db) => db.$count(job),
+  media: (db) => db.$count(mediaAsset),
+  people: (db) => db.$count(user, eq(user.active, true)),
+};
+
+/** The numbers beside the menu, in one query, or none when nothing is asked. */
+export async function getNavCounts(db: Db, sections: CountedSection[]): Promise<NavCounts> {
+  if (sections.length === 0) return {};
+  const columns = Object.fromEntries(sections.map((section) => [section, counters[section](db)]));
+  const [row] = await db.select(columns).from(sql`(select 1)`);
   return row;
 }
 
@@ -187,4 +189,13 @@ export async function getOverview(db: Db, person: Subject): Promise<Overview> {
     scopeOf(role, 'profile.edit') === 'own' ? ownProfile(db, teamMemberId) : null,
   ]);
   return { review, spanish, content, profile };
+}
+
+/** The menu counts that an overview already holds, so the menu does not read them again. */
+export function contentTotals(overview: Overview | null): NavCounts {
+  if (!overview?.content) return {};
+  const total = (states: StateCount<string>[]) =>
+    states.reduce((sum, state) => sum + state.total, 0);
+  const { team, games, jobs } = overview.content;
+  return { team: total(team), games: total(games), jobs: total(jobs) };
 }

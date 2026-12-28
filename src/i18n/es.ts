@@ -106,6 +106,7 @@ const es: Record<keyof typeof en, string> = {
   'cms.section.people': 'Personas y roles',
   'cms.section.settings': 'Ajustes',
   'cms.overview.description': 'Lo que hay en el sitio y lo que está esperando a alguien.',
+  'cms.overview.descriptionOwn': 'Cómo va tu propio perfil.',
   'cms.overview.error.title': 'No se pudo cargar el resumen',
   'cms.overview.error.description': 'Recarga la página en un momento.',
   'cms.overview.attention': 'Requiere atención',

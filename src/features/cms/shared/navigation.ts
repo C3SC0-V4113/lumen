@@ -28,7 +28,14 @@ const groups: Record<GroupId, SectionId[]> = {
   studio: ['people', 'settings'],
 };
 
-export type NavCounts = Partial<Record<SectionId, number>>;
+/** The sections with a number beside them. */
+const counted = ['pages', 'team', 'games', 'jobs', 'media', 'people'] as const;
+export type CountedSection = (typeof counted)[number];
+export type NavCounts = Partial<Record<CountedSection, number>>;
+
+/** The numbers that the menu of a role shows. */
+export const countedSections = (role: UserRole): CountedSection[] =>
+  counted.filter((section) => sections[section].visible(role));
 
 export interface NavItem {
   id: SectionId;
@@ -53,7 +60,7 @@ export function navigationFor(role: UserRole, counts: NavCounts): NavGroup[] {
         .map((section) => ({
           id: section,
           path: sections[section].path,
-          count: counts[section] ?? null,
+          count: counts[section as CountedSection] ?? null,
         })),
     }))
     .filter(({ items }) => items.length > 0);

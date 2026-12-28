@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { navigationFor } from '@/features/cms/shared/navigation';
+import { countedSections, navigationFor } from '@/features/cms/shared/navigation';
 
 import type { UserRole } from '@/db/enums';
 
@@ -26,6 +26,14 @@ describe('navigationFor', () => {
   it('never sends a count of a section the role cannot use', () => {
     expect(items('contributor').map(({ count }) => count)).toEqual([null, null]);
     expect(items('editor').some(({ count }) => count === counts.people)).toBe(false);
+  });
+
+  it('asks only for the counts that the role will see', () => {
+    const content = ['pages', 'team', 'games', 'jobs'];
+    expect(countedSections('admin')).toEqual([...content, 'media', 'people']);
+    expect(countedSections('editor')).toEqual([...content, 'media']);
+    expect(countedSections('translator')).toEqual(content);
+    expect(countedSections('contributor')).toEqual([]);
   });
 
   it('works without counts', () => {

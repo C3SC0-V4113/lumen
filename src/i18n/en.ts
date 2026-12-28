@@ -101,6 +101,7 @@ const en = {
   'cms.section.people': 'People and roles',
   'cms.section.settings': 'Settings',
   'cms.overview.description': 'What is on the site, and what is waiting for someone.',
+  'cms.overview.descriptionOwn': 'Where your own profile stands.',
   'cms.overview.error.title': 'The overview could not be loaded',
   'cms.overview.error.description': 'Reload the page in a moment.',
   'cms.overview.attention': 'Needs attention',

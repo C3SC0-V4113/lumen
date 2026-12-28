@@ -1,8 +1,10 @@
 // @vitest-environment node
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { getDb } from '@/db';
 import { contentRevision, job, page, publishedSnapshot, teamMember, user } from '@/db/schema';
-import { getNavCounts, getOverview } from '@/features/cms/server/overview';
+import { contentTotals, getNavCounts, getOverview } from '@/features/cms/server/overview';
+import { countedSections } from '@/features/cms/shared/navigation';
 
 import { createLocalD1 } from '../helpers/d1';
 
@@ -11,6 +13,7 @@ import type { publicationStates, UserRole } from '@/db/enums';
 
 let db: Db;
 let dispose: () => Promise<void>;
+let d1: D1Database;
 const now = new Date('2026-12-01T00:00:00Z');
 const as = (role: UserRole, teamMemberId: string | null = null) =>
   getOverview(db, { role, teamMemberId });
@@ -40,7 +43,7 @@ function publish(id: string, locale: 'en' | 'es', version: number, sourceVersion
 }
 
 beforeAll(async () => {
-  ({ db, dispose } = await createLocalD1());
+  ({ db, d1, dispose } = await createLocalD1());
 }, 60_000);
 
 afterAll(() => dispose());
@@ -53,7 +56,7 @@ describe('the overview of an empty site', () => {
       content: { team: [], games: [], jobs: [] },
       profile: null,
     });
-    expect(await getNavCounts(db)).toEqual({
+    expect(await getNavCounts(db, countedSections('admin'))).toEqual({
       pages: 0,
       team: 0,
       games: 0,
@@ -152,7 +155,26 @@ describe('the overview', () => {
       games: [],
       jobs: [{ state: 'open', total: 1 }],
     });
-    expect(await getNavCounts(db)).toMatchObject({ pages: 1, team: 3, jobs: 1, people: 1 });
+    expect(contentTotals(await as('admin'))).toEqual({ team: 3, games: 0, jobs: 1 });
+    expect(contentTotals(await as('contributor'))).toEqual({});
+    expect(await getNavCounts(db, countedSections('admin'))).toMatchObject({
+      pages: 1,
+      team: 3,
+      jobs: 1,
+      people: 1,
+    });
+  });
+
+  it('reads only the tables of the counts it was asked for', async () => {
+    const prepare = vi.fn((query: string) => d1.prepare(query));
+    const watched = getDb({ prepare } as unknown as D1Database);
+    expect(await getNavCounts(watched, [])).toEqual({});
+    expect(prepare).not.toHaveBeenCalled();
+
+    expect(await getNavCounts(watched, ['pages'])).toEqual({ pages: 1 });
+    expect(prepare).toHaveBeenCalledTimes(1);
+    expect(prepare.mock.calls[0][0]).toContain('"page"');
+    expect(prepare.mock.calls[0][0]).not.toMatch(/"(?:team_member|game|job|media_asset|user)"/);
   });
 
   it('gives each role only what it may see', async () => {

@@ -6,13 +6,17 @@ import { CmsShell } from '../features/cms/components/cms-shell';
 import { loadShell } from '../features/cms/server/shell';
 import { t, type Locale } from '../i18n';
 
+import type { NavCounts } from '../features/cms/shared/navigation';
+
 interface Props {
   lang: Locale;
   title: string;
+  /** Menu counts that the page has read already. */
+  counts?: NavCounts;
 }
 
-const { lang, title } = Astro.props;
-const shell = await loadShell(Astro);
+const { lang, title, counts } = Astro.props;
+const shell = await loadShell(Astro, counts);
 ---
 
 <html lang={lang} data-surface="cms">
@@ -37,7 +41,8 @@ const shell = await loadShell(Astro);
       })();
     </script>
   </head>
-  <body>
+  {/* The sidebar and its mobile sheet, which is rendered here, open and close without moving. */}
+  <body class="motion-reduce:**:data-[slot^=sidebar]:transition-none">
     <a
       href="#main-content"
       class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50"

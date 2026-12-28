@@ -4,7 +4,7 @@ import { env } from 'cloudflare:workers';
 import { getDb } from '@/db';
 
 import { getNavCounts, getOverview } from './overview';
-import { navigationFor } from '../shared/navigation';
+import { countedSections, navigationFor, type NavCounts } from '../shared/navigation';
 
 import type { CurrentSession } from '@/features/auth/server/request';
 import type { AstroGlobal } from 'astro';
@@ -20,17 +20,21 @@ export function currentPerson(astro: AstroGlobal): CurrentSession['user'] {
   return session.user;
 }
 
-/** What the frame around every CMS page needs. Without its counts the menu still works. */
-export async function loadShell(astro: AstroGlobal) {
+/**
+ * What the frame around every CMS page needs. `known` holds the counts that the page has read
+ * already. Without the others the menu still works.
+ */
+export async function loadShell(astro: AstroGlobal, known: NavCounts = {}) {
   const { name, email, role } = currentPerson(astro);
   const signOut = astro.getActionResult(actions.auth.signOut);
-  const counts = await getNavCounts(getDb(env.DB)).catch((error: unknown) => {
+  const missing = countedSections(role).filter((section) => known[section] === undefined);
+  const counts = await getNavCounts(getDb(env.DB), missing).catch((error: unknown) => {
     logCmsFailure('menu counts', error);
     return {};
   });
   return {
     person: { name, email, role },
-    navigation: navigationFor(role, counts),
+    navigation: navigationFor(role, { ...known, ...counts }),
     // Written by the sidebar in the browser. Reading it here avoids a jump after loading.
     sidebarOpen: astro.cookies.get('sidebar_state')?.value !== 'false',
     signOutAction: String(actions.auth.signOut),
