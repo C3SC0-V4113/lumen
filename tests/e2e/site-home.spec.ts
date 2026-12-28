@@ -272,3 +272,44 @@ test('keyboard navigation reaches the language switch', async ({ page }) => {
   for (let tab = 0; tab < 6; tab += 1) await page.keyboard.press('Tab');
   await expect(page.getByRole('combobox', { name: 'Language: EN' })).toBeFocused();
 });
+
+test.describe('site navigation', () => {
+  test('server HTML has the navigation landmark and links without JavaScript', async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      javaScriptEnabled: false,
+      viewport: { width: 1440, height: 900 },
+    });
+    const page = await context.newPage();
+    await page.goto('/');
+    const nav = page.getByRole('navigation', { name: 'Main' });
+    await expect(nav).toBeVisible();
+    await expect(nav.getByRole('link')).toHaveText(['Driftlight', 'Team', 'Press kit']);
+    await expect(nav.getByRole('link', { name: 'Team' })).toHaveAttribute('href', '/team');
+    await expect(page.getByRole('navigation')).toHaveCount(1);
+    await context.close();
+  });
+
+  for (const [path, label, team, openMenu, menu] of [
+    ['/', 'Main', 'Team', 'Open menu', 'Menu'],
+    ['/es', 'Principal', 'Equipo', 'Abrir menú', 'Menú'],
+  ] as const) {
+    test(`mobile menu lists the links at ${path}`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(path);
+      await page.getByRole('button', { name: openMenu }).click();
+      const dialog = page.getByRole('dialog', { name: menu });
+      await expect(dialog).toBeVisible();
+      const nav = dialog.getByRole('navigation', { name: label });
+      await expect(nav.getByRole('link')).toHaveCount(4);
+      const link = nav.getByRole('link', { name: team });
+      await expect(link).toBeVisible();
+      expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      await expect(nav.getByRole('link', { name: /Driftlight/ }).last()).toHaveAttribute(
+        'href',
+        /#wishlist$/
+      );
+    });
+  }
+});
