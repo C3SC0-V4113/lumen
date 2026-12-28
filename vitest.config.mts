@@ -5,6 +5,10 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     tsconfigPaths: true,
+    alias: {
+      'astro:env/server': new URL('./tests/helpers/astro-env-server.ts', import.meta.url).pathname,
+      'astro:middleware': new URL('./tests/helpers/astro-middleware.ts', import.meta.url).pathname,
+    },
   },
   test: {
     environment: 'jsdom',
