@@ -29,7 +29,7 @@ account is active, a CMS page redirects to `/cms/login?next=…` and an action a
 else, a deactivated person included, gets the 404. The trusted-device cookie does not serve for this:
 it cannot be checked without knowing the account, and it survives signing out.
 
-**`returnPath` decides where `next` may go.** It accepts only plain `/cms` paths of this site, in the
+**`safeReturnPath` decides where `next` may go.** It accepts only plain `/cms` paths of this site, in the
 language of the form, and never the public auth pages. It runs when the page is rendered and again in
 the sign-in action. Anything else is ignored and leads to `/cms`.
 

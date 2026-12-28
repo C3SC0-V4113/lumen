@@ -10,7 +10,7 @@ const PUBLIC_PAGE = /^\/cms\/(?:login|invite|reset)(?:\/|\?|$)/;
  * so only a path that is certainly a CMS page of this site passes: no scheme, host, backslash, dot
  * segment, encoded path or control character can match, and neither can the public auth pages.
  */
-export function returnPath(value: unknown, locale: Locale): string | null {
+export function safeReturnPath(value: unknown, locale: Locale): string | null {
   if (typeof value !== 'string' || value.length > MAX_LENGTH || !PATTERN.test(value)) return null;
   const [path, query] = value.split('?');
   const english = getLocalizedPath(path, 'en');
@@ -23,7 +23,7 @@ export function returnPath(value: unknown, locale: Locale): string | null {
 export function signInPath(url: URL, locale: Locale): string {
   const query = new URLSearchParams(url.search);
   query.delete('_action');
-  const next = returnPath(`${url.pathname}${query.size ? `?${query}` : ''}`, locale);
+  const next = safeReturnPath(`${url.pathname}${query.size ? `?${query}` : ''}`, locale);
   const signIn = getLocalizedPath('/cms/login', locale);
   return next ? `${signIn}?${new URLSearchParams({ next })}` : signIn;
 }

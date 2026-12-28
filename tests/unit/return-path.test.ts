@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import { returnPath, signInPath } from '@/features/auth/shared/return-path';
+import { safeReturnPath, signInPath } from '@/features/auth/shared/return-path';
 
-describe('returnPath', () => {
+describe('safeReturnPath', () => {
   it.each([
     ['/cms', '/cms'],
     ['/cms/team/kai-moreno', '/cms/team/kai-moreno'],
     ['/cms/team?status=review&page=2', '/cms/team?status=review&page=2'],
     ['/es/cms/team', '/cms/team'],
   ])('accepts %s', (value, english) => {
-    expect(returnPath(value, 'en')).toBe(english);
-    expect(returnPath(value, 'es')).toBe(`/es${english}`);
+    expect(safeReturnPath(value, 'en')).toBe(english);
+    expect(safeReturnPath(value, 'es')).toBe(`/es${english}`);
   });
 
   it.each([
@@ -47,7 +47,7 @@ describe('returnPath', () => {
     undefined,
     ['/cms'],
   ])('refuses %j', (value) => {
-    expect(returnPath(value, 'en')).toBeNull();
+    expect(safeReturnPath(value, 'en')).toBeNull();
   });
 });
 

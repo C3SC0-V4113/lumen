@@ -6,7 +6,7 @@ import { issueCsrfToken } from './csrf';
 import { findInvitationEmail, findPasswordResetEmail } from './links';
 import { authEnvironment, getCurrentUser, logAuthFailure } from './request';
 import { authErrorKey, knownFieldErrors, type FieldErrors } from '../shared/messages';
-import { returnPath } from '../shared/return-path';
+import { safeReturnPath } from '../shared/return-path';
 
 import type { AstroGlobal } from 'astro';
 
@@ -62,9 +62,9 @@ export async function loadSignInPage(
     astro.response.status = 503;
     return { kind: 'unavailable' };
   }
-  const next = returnPath(astro.url.searchParams.get('next'), lang);
-  if (await getCurrentUser(astro))
-    return astro.redirect(next ?? getLocalizedPath('/cms', lang), 303);
+  const next = safeReturnPath(astro.url.searchParams.get('next'), lang);
+  const destination = next ?? getLocalizedPath('/cms', lang);
+  if (await getCurrentUser(astro)) return astro.redirect(destination, 303);
   const query = new URLSearchParams(String(actions.auth.signIn).replace(/^\?/, ''));
   if (next) query.set('next', next);
   return {

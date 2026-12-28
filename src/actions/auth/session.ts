@@ -6,7 +6,7 @@ import { forgetReturning, rememberReturning } from '@/features/auth/server/retur
 import { endSession } from '@/features/auth/server/session';
 import { signIn as signInWithPassword } from '@/features/auth/server/sign-in';
 import { deviceCookie, trustDevice } from '@/features/auth/server/trusted-device';
-import { returnPath } from '@/features/auth/shared/return-path';
+import { safeReturnPath } from '@/features/auth/shared/return-path';
 import { signInSchema, signOutSchema } from '@/features/auth/shared/schemas';
 import { getLocalizedPath } from '@/i18n';
 
@@ -33,7 +33,7 @@ export const signIn = defineAction({
       applySetCookies(context.cookies, outcome.setCookies);
       trustDevice(context.cookies, secret, outcome.device, secure);
       rememberReturning(context.cookies, secret, outcome.device.userId, secure);
-      const next = returnPath(input.next, input.locale);
+      const next = safeReturnPath(input.next, input.locale);
       return { location: next ?? getLocalizedPath('/cms', input.locale) };
     }),
 });
