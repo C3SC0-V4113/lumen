@@ -1,6 +1,6 @@
 import { Menu } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import {
   NavigationMenu,
   NavigationMenuItem,
@@ -46,13 +46,13 @@ function NavLinks({
         );
       })}
       {wishlist && (
-        <NavigationMenuItem>
-          <NavigationMenuLink
-            className="min-h-11"
+        <NavigationMenuItem className="mt-2">
+          <a
+            className={buttonVariants({ variant: 'lamp', size: 'touch' })}
             href={getLocalizedPath('/driftlight', lang) + '#wishlist'}
           >
             {t(lang, 'home.wishlist')}
-          </NavigationMenuLink>
+          </a>
         </NavigationMenuItem>
       )}
     </NavigationMenuList>
@@ -83,13 +83,15 @@ export function SiteNav({ lang, pathname }: { lang: Locale; pathname: string }) 
               <SheetHeader>
                 <SheetTitle>{t(lang, 'site.nav.menu')}</SheetTitle>
               </SheetHeader>
-              <NavigationMenu
-                aria-label={t(lang, 'site.nav.label')}
-                orientation="vertical"
-                className="max-w-none flex-none justify-start"
-              >
-                <NavLinks lang={lang} pathname={pathname} wishlist />
-              </NavigationMenu>
+              <div className="px-2">
+                <NavigationMenu
+                  aria-label={t(lang, 'site.nav.label')}
+                  orientation="vertical"
+                  className="max-w-none flex-none justify-start"
+                >
+                  <NavLinks lang={lang} pathname={pathname} wishlist />
+                </NavigationMenu>
+              </div>
             </div>
           </SheetContent>
         </Sheet>
