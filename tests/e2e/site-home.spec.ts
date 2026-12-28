@@ -338,6 +338,7 @@ test.describe('site navigation', () => {
   ) {
     await page.setViewportSize({ width, height });
     await page.goto(locale.path);
+    await expect(page.locator('astro-island[component-url*="site-nav"]:not([ssr])')).toHaveCount(1);
     const trigger = page.getByRole('button', { name: locale.openMenu });
     await trigger.click();
     const dialog = page.getByRole('dialog', { name: locale.menu });
