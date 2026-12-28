@@ -60,7 +60,7 @@ pnpm run check
 - `@shadcn/lint` enforcing the design system rules in `DESIGN.md`.
 - React Doctor and React Scan.
 - Vitest and React Testing Library.
-- Playwright E2E testing.
+- Playwright E2E testing. CI runs the suite in Chromium, Firefox and WebKit as parallel jobs, plus the isolated suite on Chromium.
 - Conventional commit linting.
 
 ## shadcn MCP
