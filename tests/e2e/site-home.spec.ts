@@ -61,16 +61,18 @@ test('renders the lighthouse in server HTML without JavaScript at both capture w
   }
 });
 
-test('hero copy keeps AA contrast and stays clear of the orb across themes and widths', async ({
-  page,
-}) => {
-  for (const theme of ['dark', 'light'] as const) {
-    for (const locale of ['en', 'es'] as const) {
+for (const theme of ['dark', 'light'] as const) {
+  for (const locale of ['en', 'es'] as const) {
+    test(`hero copy keeps AA contrast and stays clear of the orb: ${theme} ${locale}`, async ({
+      page,
+    }) => {
+      // The inline head script reads the stored theme, so setting it before the first load
+      // needs no reload.
+      await page.addInitScript((value) => localStorage.setItem('lumen:site:theme', value), theme);
       for (const width of [320, 390, 768, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto(locale === 'en' ? '/' : '/es');
-        await page.evaluate((value) => localStorage.setItem('lumen:site:theme', value), theme);
-        await page.reload();
+        await expect(page.locator('html')).toHaveClass(theme === 'dark' ? /dark/ : /^(?!.*dark)/);
 
         const report = await page.locator('[data-hero="scene"]').evaluate((hero) => {
           const toRgb = (value: string) => {
@@ -174,9 +176,9 @@ test('hero copy keeps AA contrast and stays clear of the orb across themes and w
         expect(report.copyClearsWaves, `${theme}/${locale}/${width}px`).toBe(true);
         expect(report.copyClearsLighthouse, `${theme}/${locale}/${width}px`).toBe(true);
       }
-    }
+    });
   }
-});
+}
 
 test('pauses and resumes the beacon and persists the choice', async ({ page }) => {
   await page.goto('/');
