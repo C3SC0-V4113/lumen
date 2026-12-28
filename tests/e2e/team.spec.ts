@@ -257,6 +257,47 @@ test.describe('fix round 1', () => {
     await expect(page.locator('#team-results li a').first()).toBeFocused();
   });
 
+  test('moves focus to the named results region after a search too', async ({ page }) => {
+    await page.goto('/team');
+    await page.getByLabel('Search by name').fill('mar');
+    await page.getByLabel('Search by name').press('Enter');
+    await expect(page).toHaveURL(/q=mar#team-results$/);
+    await expect(page.locator('#team-results')).toBeFocused();
+    await expect(page.getByRole('region', { name: /3 of 23 people/ })).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#team-results li a').first()).toBeFocused();
+  });
+
+  test('keeps a long badge fully readable at 320px', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto('/team/kai-moreno');
+    const badge = page.locator('[data-slot="badge"]');
+    await badge.evaluate((node) => {
+      node.textContent = 'Equipo fundador · Narrativa y diseño desde 2024 y mucho más';
+    });
+    const fit = await badge.evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      const portrait = node.closest('.relative')?.getBoundingClientRect();
+      return {
+        noClip: node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight,
+        inside: !!portrait && box.left >= portrait.left && box.right <= portrait.right,
+        lines: Math.round(box.height / 20),
+      };
+    });
+    expect(fit.noClip).toBe(true);
+    expect(fit.inside).toBe(true);
+    expect(fit.lines).toBeGreaterThan(1);
+  });
+
+  test('keeps the language hint outside the label on a fallback member', async ({ page }) => {
+    await page.goto('/es/team/pau-serra');
+    const link = page.getByRole('link', { name: /Foley reel/ });
+    await expect(link).toBeVisible();
+    await expect(link.locator('span[lang="en"]')).toHaveText('Foley reel');
+    const hint = link.getByText('(se abre en una pestaña nueva)');
+    expect(await hint.evaluate((node) => node.closest('[lang]')?.tagName)).toBe('HTML');
+  });
+
   test('gives breadcrumb and pagination their own names', async ({ page }) => {
     await page.goto('/team/kai-moreno');
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toHaveCount(1);

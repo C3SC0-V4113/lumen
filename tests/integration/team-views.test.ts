@@ -3,9 +3,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { publishedSnapshot, settings, teamMember } from '../../src/db/schema';
 import { seed } from '../../src/db/seed';
-import { listPublishedJobs } from '../../src/features/jobs/server/queries';
-import { listPublishedTeam } from '../../src/features/team/server/queries';
-import { loadPerson, loadTeamIndex } from '../../src/features/team/server/views';
+import { listPublishedJobs, listSourceOpenJobs } from '../../src/features/jobs/server/queries';
+import { listPublishedTeam, isMemberPublic } from '../../src/features/team/server/queries';
+import { loadPerson, loadPersonLocales, loadTeamIndex } from '../../src/features/team/server/views';
 import { createTestDb } from '../helpers/db';
 
 import type { Db } from '../../src/db';
@@ -142,6 +142,18 @@ describe('team views from published snapshots', () => {
 
   it('omits a draft-only member even when the roster lists them', async () => {
     const db = await seeded();
+    const now = new Date();
+    await db.insert(teamMember).values({
+      id: 'draft-dana',
+      slug: 'draft-dana',
+      discipline: 'art',
+      city: null,
+      portraitMediaId: null,
+      sortOrder: 99,
+      status: 'draft',
+      createdAt: now,
+      updatedAt: now,
+    });
     await editSnapshot(
       db,
       'team_list',
@@ -314,5 +326,50 @@ describe('team views from published snapshots', () => {
     await editSnapshot(db, 'game', 'driftlight', 'en', (data) => data, 2);
     expect((await loadPerson(db, 'es', 'kai-moreno'))?.notices.stale).toBe(true);
     expect((await loadPerson(db, 'es', 'mar-ortega'))?.notices.stale).toBe(false);
+  });
+
+  it('keeps an open role advertised under hide while its translation is stale', async () => {
+    const db = await seeded();
+    await editSnapshot(db, 'job', 'technical-sound-designer', 'en', (data) => data, 2);
+    await db.update(settings).set({ stalePolicy: 'hide' }).where(eq(settings.id, 1));
+    expect(await listPublishedJobs(db, 'es', { status: 'open' })).toEqual([]);
+    expect(await listSourceOpenJobs(db)).toHaveLength(1);
+    const view = await loadTeamIndex(db, 'es', search(''));
+    expect(view.openRoleCount).toBe(1);
+    expect(view.openRole).toBeNull();
+    const english = await loadTeamIndex(db, 'en', search(''));
+    expect(english.openRole?.slug).toBe('technical-sound-designer');
+  });
+
+  it('lists only the languages in which a profile is public', async () => {
+    const db = await seeded();
+    expect(await loadPersonLocales(db, 'en', 'kai-moreno')).toEqual(['en', 'es']);
+    expect(await loadPersonLocales(db, 'es', 'kai-moreno')).toEqual(['en', 'es']);
+    await db.update(settings).set({ stalePolicy: 'hide' }).where(eq(settings.id, 1));
+    expect(await loadPersonLocales(db, 'en', 'kai-moreno')).toEqual(['en']);
+    expect(await loadPersonLocales(db, 'en', 'pau-serra')).toEqual(['en']);
+    expect(await loadPersonLocales(db, 'en', 'mar-ortega')).toEqual(['en', 'es']);
+    expect(await loadPersonLocales(db, 'es', 'nobody')).toEqual(['es']);
+  });
+
+  it('checks availability the same way the full profile does', async () => {
+    const db = await seeded();
+    for (const stalePolicy of ['keep', 'hide', 'source'] as const) {
+      await db.update(settings).set({ stalePolicy }).where(eq(settings.id, 1));
+      for (const slug of ['kai-moreno', 'pau-serra', 'mar-ortega', 'nobody']) {
+        for (const lang of ['en', 'es'] as const) {
+          expect(await isMemberPublic(db, slug, lang), `${stalePolicy} ${lang} ${slug}`).toBe(
+            (await loadPerson(db, lang, slug)) !== null
+          );
+        }
+      }
+    }
+  });
+
+  it('gives a fallback member a featured link whose label is English', async () => {
+    const db = await seeded();
+    const pau = await loadPerson(db, 'es', 'pau-serra');
+    expect(pau?.member.fallback).toBe(true);
+    expect(pau?.featured.map((link) => link.label)).toEqual(['Foley reel']);
   });
 });

@@ -651,7 +651,16 @@ export async function seed(db: Db) {
                   label: 'LinkedIn',
                 },
               ]
-            : [],
+            : slug === 'pau-serra'
+              ? [
+                  {
+                    kind: 'portfolio',
+                    url: 'https://example.com/pau/foley',
+                    year: null,
+                    label: 'Foley reel',
+                  },
+                ]
+              : [],
         credits:
           slug === 'kai-moreno'
             ? [
