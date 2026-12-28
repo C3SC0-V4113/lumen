@@ -33,6 +33,32 @@ deploy local `SITE_URL` and `SITE_ENV` values if it is reused for staging. Rebui
 The R2 binding is configured as `lumen-staging-media`; create that bucket in the account before the
 first staging deploy. Resource provisioning is not part of the workflow.
 
+## Enable the CMS on staging
+
+Run once, from an authorized operator environment, after the deploy that adds the auth tables. Until
+then the public site works, the auth pages answer 503 and `/cms` answers 404.
+
+1. Set the secret. Generate it with `openssl rand -base64 48` and paste it at the prompt:
+
+   ```sh
+   pnpm exec wrangler secret put BETTER_AUTH_SECRET --env staging
+   ```
+
+2. Create the first admin's invitation. The link is printed once and lasts 72 hours; the SQL file
+   holds only its hash.
+
+   ```sh
+   pnpm run auth:invite-admin --email you@example.com --name "Your name" \
+     --origin https://lumen-staging.cescovalledev.workers.dev --sql invite.sql
+   pnpm exec wrangler d1 execute lumen-staging --remote --env staging --file invite.sql
+   rm invite.sql
+   ```
+
+3. Open the link, choose a password and sign in. Then check the Worker's CPU time and `exceededCpu`
+   outcomes, as [ADR 0009](../adr/0009-password-hashing.md) explains.
+
+The same script is the way back in when no admin can sign in: invite an address that has no account.
+
 ## Roll back a Worker version
 
 Find the previous healthy Worker version in the Cloudflare dashboard, then run from an authorized
