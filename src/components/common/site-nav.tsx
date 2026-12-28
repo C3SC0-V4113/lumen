@@ -5,7 +5,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/co
 import { getLocalizedPath, t, type Locale } from '@/i18n';
 
 const nav = [
-  ['Driftlight', '/driftlight'],
+  ['site.nav.driftlight', '/driftlight'],
   ['site.nav.team', '/team'],
   ['site.nav.pressKit', '/press-kit'],
 ] as const;
@@ -13,17 +13,14 @@ const nav = [
 export function SiteNav({ lang }: { lang: Locale }) {
   return (
     <>
-      <nav
-        aria-label={lang === 'es' ? 'Principal' : 'Main'}
-        className="hidden items-center gap-7 md:flex"
-      >
+      <nav aria-label={t(lang, 'site.nav.label')} className="hidden items-center gap-7 md:flex">
         {nav.map(([key, href]) => (
           <a
             key={href}
             className="text-sm text-muted-foreground transition-colors hover:text-foreground"
             href={getLocalizedPath(href, lang)}
           >
-            {key === 'Driftlight' ? key : t(lang, key)}
+            {t(lang, key)}
           </a>
         ))}
       </nav>
@@ -34,7 +31,7 @@ export function SiteNav({ lang }: { lang: Locale }) {
               <Button
                 variant="control"
                 size="icon-touch"
-                aria-label={lang === 'es' ? 'Abrir menú' : 'Open menu'}
+                aria-label={t(lang, 'site.nav.openMenu')}
               />
             }
           >
@@ -43,15 +40,12 @@ export function SiteNav({ lang }: { lang: Locale }) {
           <SheetContent side="right">
             <div className="space-y-4 p-6">
               <SheetHeader>
-                <SheetTitle>{lang === 'es' ? 'Menú' : 'Menu'}</SheetTitle>
+                <SheetTitle>{t(lang, 'site.nav.menu')}</SheetTitle>
               </SheetHeader>
-              <nav
-                aria-label={lang === 'es' ? 'Principal' : 'Main'}
-                className="flex flex-col gap-5 px-4 py-4"
-              >
+              <nav aria-label={t(lang, 'site.nav.label')} className="flex flex-col gap-5 px-4 py-4">
                 {nav.map(([key, href]) => (
                   <a key={href} className="text-lg" href={getLocalizedPath(href, lang)}>
-                    {key === 'Driftlight' ? key : t(lang, key)}
+                    {t(lang, key)}
                   </a>
                 ))}
                 <a
