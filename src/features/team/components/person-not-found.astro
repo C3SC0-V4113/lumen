@@ -23,8 +23,8 @@ const { lang } = Astro.props;
   lang={lang}
   title={t(lang, 'person.notFound.title')}
   description={t(lang, 'team.meta.description')}
+  noindex
 >
-  <meta slot="head" name="robots" content="noindex" />
   <div class="mx-auto max-w-7xl px-5 py-16 md:px-8">
     <Empty>
       <EmptyHeader>
