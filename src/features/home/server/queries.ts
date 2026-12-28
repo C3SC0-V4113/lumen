@@ -1,13 +1,13 @@
-import { readLocalized, readLocalizedMany, type Locale } from '../../content/server/snapshots';
-import { homeSchema, jobSchema } from '../../content/shared/schemas';
+import { readLocalized, type Locale } from '../../content/server/snapshots';
+import { homeSchema } from '../../content/shared/schemas';
+import { listSourceOpenJobs } from '../../jobs/server/queries';
 
 import type { Db } from '../../../db';
 
 export async function getPublishedHome(db: Db, locale: Locale) {
   const result = await readLocalized(db, 'home', 'home', locale, homeSchema);
   if (!result) return null;
-  const jobs = await readLocalizedMany(db, 'job', 'en', jobSchema);
-  const hasOpenRoles = [...jobs.values()].some((job) => job.data.status === 'open');
+  const hasOpenRoles = (await listSourceOpenJobs(db)).length > 0;
   return {
     ...result,
     data: {

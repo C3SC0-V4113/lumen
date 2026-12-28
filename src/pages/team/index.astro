@@ -1,0 +1,11 @@
+---
+import { env } from 'cloudflare:workers';
+
+import { getDb } from '../../db';
+import TeamIndex from '../../features/team/components/team-index.astro';
+import { loadTeamIndex } from '../../features/team/server/views';
+
+const view = await loadTeamIndex(getDb(env.DB), 'en', Astro.url.searchParams);
+---
+
+<TeamIndex lang="en" view={view} />

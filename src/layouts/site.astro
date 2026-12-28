@@ -15,8 +15,19 @@ interface Props {
   title: string;
   description: string;
   overlayHeader?: boolean;
+  /** Set false on error responses: a missing page has no canonical address. */
+  canonical?: boolean;
+  /** Language variants that resolve to a public page. Defaults to both. */
+  alternates?: readonly Locale[];
 }
-const { lang, title, description, overlayHeader = false } = Astro.props;
+const {
+  lang,
+  title,
+  description,
+  overlayHeader = false,
+  canonical: hasCanonical = true,
+  alternates = ['en', 'es'],
+} = Astro.props;
 const canonical = new URL(Astro.url.pathname, SITE_URL).toString();
 const english = new URL(getLocalizedPath(Astro.url.pathname, 'en'), SITE_URL).toString();
 const spanish = new URL(getLocalizedPath(Astro.url.pathname, 'es'), SITE_URL).toString();
@@ -28,10 +39,10 @@ const spanish = new URL(getLocalizedPath(Astro.url.pathname, 'es'), SITE_URL).to
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={canonical} />
-    <link rel="alternate" hreflang="en" href={english} />
-    <link rel="alternate" hreflang="es" href={spanish} />
-    <link rel="alternate" hreflang="x-default" href={english} />
+    {hasCanonical && <link rel="canonical" href={canonical} />}
+    {alternates.includes('en') && <link rel="alternate" hreflang="en" href={english} />}
+    {alternates.includes('es') && <link rel="alternate" hreflang="es" href={spanish} />}
+    {alternates.includes('en') && <link rel="alternate" hreflang="x-default" href={english} />}
     <script is:inline>
       (() => {
         const surface = document.documentElement.dataset.surface;
@@ -66,21 +77,20 @@ const spanish = new URL(getLocalizedPath(Astro.url.pathname, 'es'), SITE_URL).to
       {t(lang, 'common.skipToContent')}
     </a>
     <header
-      class:list={[
-        'z-30 mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-5 py-4 md:px-8',
-        overlayHeader && 'absolute inset-x-0 top-0',
-      ]}
+      class:list={['z-30 w-full px-5 py-4 md:px-8', overlayHeader && 'absolute inset-x-0 top-0']}
     >
-      <Logo href={getLocalizedPath('/', lang)} label="Lumen" />
-      <div class="flex items-center gap-2 md:gap-6">
-        <SiteNav client:load lang={lang} pathname={Astro.url.pathname} />
-        <Prefs client:load lang={lang} surface="site" />
-        <a
-          href={getLocalizedPath('/driftlight', lang) + '#wishlist'}
-          class:list={[buttonVariants({ variant: 'lamp', size: 'touch' }), 'max-md:hidden']}
-        >
-          {t(lang, 'home.wishlist')}
-        </a>
+      <div class="mx-auto flex max-w-7xl items-center justify-between gap-4">
+        <Logo href={getLocalizedPath('/', lang)} label="Lumen" />
+        <div class="flex items-center gap-2 md:gap-6">
+          <SiteNav client:load lang={lang} pathname={Astro.url.pathname} />
+          <Prefs client:load lang={lang} surface="site" />
+          <a
+            href={getLocalizedPath('/driftlight', lang) + '#wishlist'}
+            class:list={[buttonVariants({ variant: 'lamp', size: 'touch' }), 'max-md:hidden']}
+          >
+            {t(lang, 'home.wishlist')}
+          </a>
+        </div>
       </div>
     </header>
     <main id="main-content" tabindex="-1">
