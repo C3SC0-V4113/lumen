@@ -50,8 +50,8 @@ pnpm run auth:invite-admin --email you@example.com --name "Your name"
 The link uses `http://localhost:4321`; pass `--origin` for another address and `--locale es` for
 Spanish. Later invitations and password resets are created by an admin. Staging setup is in
 [`docs/runbooks/deploy.md`](docs/runbooks/deploy.md), and the design in
-[ADR 0008](docs/adr/0008-authentication-and-sessions.md) and
-[ADR 0009](docs/adr/0009-password-hashing.md).
+[ADR 0009](docs/adr/0009-authentication-and-sessions.md) and
+[ADR 0010](docs/adr/0010-password-hashing.md).
 
 See [DESIGN.md](DESIGN.md) for surfaces, tokens, typography, and interface rules. Durable product
 constraints are recorded in [docs/adr/](docs/adr/).

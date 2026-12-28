@@ -55,7 +55,11 @@ then the public site works, the auth pages answer 503 and `/cms` answers 404.
    ```
 
 3. Open the link, choose a password and sign in. Then check the Worker's CPU time and `exceededCpu`
-   outcomes, as [ADR 0009](../adr/0009-password-hashing.md) explains.
+   outcomes, as [ADR 0010](../adr/0010-password-hashing.md) explains.
+
+Do not enable Workers Logs, Logpush or other request logging before redacting `/cms/invite` and
+`/cms/reset` URLs, which carry one-time tokens; `wrangler tail` shows them live. See
+[ADR 0009](../adr/0009-authentication-and-sessions.md).
 
 The same script is the way back in when no admin can sign in: invite an address that has no account.
 

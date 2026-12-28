@@ -1,4 +1,4 @@
-# 0009. Hash passwords with scrypt on native crypto
+# 0010. Hash passwords with scrypt on native crypto
 
 - Status: Accepted, pending confirmation on staging
 - Date: 2026-12-27
@@ -31,7 +31,7 @@ upstream and its memory fits a 128 MB isolate. `src/features/auth/server/passwor
 place that chooses it.
 
 It costs less than OWASP's scrypt recommendations. The 12-character minimum, accounts by invitation
-only and the attempt limits (ADR 0008) reduce the risk but do not remove it if the database leaks.
+only and the attempt limits (ADR 0009) reduce the risk but do not remove it if the database leaks.
 
 ## Consequences
 

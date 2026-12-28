@@ -393,7 +393,7 @@ erDiagram
 - `settings` and `press_kit` are single-row tables constrained to `id = 1`.
 - Enum columns are enforced with SQL `CHECK` constraints generated from `src/db/enums.ts`.
 - Every foreign key cascades on delete except the nullable `game.cover_media_id`, `team_member.portrait_media_id`, `user.team_member_id` and `invitation.team_member_id` references, which use `SET NULL`.
-- `user`, `session`, `account` and `verification` follow Better Auth's core schema. `verification` and the OAuth columns of `account` are required by the library and stay empty. See [ADR 0008](adr/0008-authentication-and-sessions.md).
+- `user`, `session`, `account` and `verification` follow Better Auth's core schema. `verification` and the OAuth columns of `account` are required by the library and stay empty. See [ADR 0009](adr/0009-authentication-and-sessions.md).
 - A session is valid only while its `credential_version` matches the user's. Change `user.active` through `setUserActive`, never with a bare update.
 - `claim_id` identifies the request that used a link. It has no foreign key because it is written before the invited user exists.
 - `auth_rate_limit.key` is an HMAC, so the table holds no address or email. Expired rows are removed by later attempts.

@@ -1,4 +1,4 @@
-# 0008. Keep authentication and sessions in D1
+# 0009. Keep authentication and sessions in D1
 
 - Status: Accepted
 - Date: 2026-12-27
@@ -72,6 +72,10 @@ attempt removes up to 50 expired rows.
   with the secret, so a copy of the database is not enough to use a session.
 - Astro refuses a cross-origin form post before any middleware runs. That bare 403 has no body to
   protect, and it carries none of our security headers.
+- Invitation and reset tokens travel in the query string, so any request log would record usable
+  links. `wrangler.jsonc` does not enable observability, so this repository's configuration persists no
+  request logs. Before turning on Workers Logs, Logpush or any other request logging, redact these
+  URLs or move the token to the fragment.
 - An admin sees the links they create. A reset signs the person out everywhere, and creation and use
   are both in `audit_log`.
 - Turnstile is not included: it needs widget keys for the `workers.dev` hostnames.

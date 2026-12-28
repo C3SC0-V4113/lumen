@@ -18,7 +18,7 @@ as a response header because meta policies cannot enforce it. Apply the standard
 headers in middleware and `public/_headers` for static files. Keep the
 Cloudflare Images binding disabled; image transformation remains local to avoid requiring the paid
 Images product. Configure Astro's session binding as `SESSION_KV`. Authentication does not use it; see
-[ADR 0008](0008-authentication-and-sessions.md).
+[ADR 0009](0009-authentication-and-sessions.md).
 
 ## Consequences
 
