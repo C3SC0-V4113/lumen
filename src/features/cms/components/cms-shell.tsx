@@ -14,6 +14,7 @@ import { FormAlert } from '@/features/auth/components/form-alert';
 import { getLocalizedPath, t, type Locale, type TranslationKey } from '@/i18n';
 
 import { CmsSidebar } from './cms-sidebar';
+import { PlainMenu } from './plain-menu';
 import { UserMenu, type Person } from './user-menu';
 import { sectionLabel, type NavGroup } from '../shared/navigation';
 
@@ -69,11 +70,12 @@ export function CmsShell({
               </BreadcrumbItem>
             </BreadcrumbList>
           </Breadcrumb>
-          <div className="max-md:hidden">
+          <div className="max-md:hidden noscript:hidden">
             <Prefs lang={lang} surface="cms" />
           </div>
           <UserMenu lang={lang} person={person} signOutAction={signOutAction} />
         </header>
+        <PlainMenu lang={lang} pathname={pathname} navigation={navigation} />
         <main
           id="main-content"
           tabIndex={-1}
@@ -88,7 +90,18 @@ export function CmsShell({
 }
 
 function MenuTrigger({ lang }: { lang: Locale }) {
-  const { isMobile, open } = useSidebar();
+  const { isMobile, open, openMobile } = useSidebar();
   const label = isMobile ? 'cms.openMenu' : open ? 'cms.collapseSidebar' : 'cms.expandSidebar';
-  return <SidebarTrigger size="icon-touch" aria-label={t(lang, label)} />;
+  return (
+    <SidebarTrigger
+      size="icon-touch"
+      className="noscript:hidden"
+      aria-label={t(lang, label)}
+      aria-haspopup={isMobile ? 'dialog' : undefined}
+      // On a wide screen the label already says it, and the button would look pressed all the time.
+      aria-expanded={isMobile ? openMobile : undefined}
+      // Safari does not focus a clicked button, and the menu gives the focus back to what had it.
+      onClick={(event) => event.currentTarget.focus()}
+    />
+  );
 }

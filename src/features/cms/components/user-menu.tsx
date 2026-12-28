@@ -54,6 +54,7 @@ export function UserMenu({ lang, person, signOutAction }: Props) {
               type="button"
               variant="ghost"
               size="icon-touch"
+              className="noscript:hidden"
               aria-label={`${t(lang, 'cms.account')}: ${person.name}`}
             />
           }

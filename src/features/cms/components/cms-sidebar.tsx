@@ -1,3 +1,4 @@
+import { cn } from 'cn';
 import {
   Briefcase,
   CircleUser,
@@ -90,7 +91,14 @@ export function CmsSidebar({ lang, pathname, navigation }: Props) {
       </SidebarHeader>
       <SidebarContent>
         {navigation.map((group) => (
-          <nav key={group.id} aria-label={t(lang, `cms.group.${group.id}`)}>
+          <nav
+            key={group.id}
+            aria-label={t(lang, `cms.group.${group.id}`)}
+            className={cn(
+              group.items.every(({ path }) => path === null) &&
+                'group-data-[collapsible=icon]:hidden'
+            )}
+          >
             <SidebarGroup>
               <SidebarGroupLabel aria-hidden="true">
                 {t(lang, `cms.group.${group.id}`)}
@@ -134,9 +142,10 @@ function Section({ lang, pathname, item }: { lang: Locale; pathname: string; ite
     </>
   );
 
+  // Collapsed, it would be an icon that nobody can use or ask about.
   if (item.path === null) {
     return (
-      <SidebarMenuItem>
+      <SidebarMenuItem className="group-data-[collapsible=icon]:hidden">
         <SidebarMenuButton
           className="h-11"
           disabled
