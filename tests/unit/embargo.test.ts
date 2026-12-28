@@ -18,6 +18,9 @@ describe('stored embargo classification', () => {
 
   it('withholds everything else', () => {
     expect(classifyStoredEmbargo('soon', 'text')).toEqual({ kind: 'unreadable' });
+    // A driver can hand back a nullish value for a non-finite real such as 1e999.
+    expect(classifyStoredEmbargo(null, 'real')).toEqual({ kind: 'unreadable' });
+    expect(classifyStoredEmbargo(undefined, 'real')).toEqual({ kind: 'unreadable' });
     expect(classifyStoredEmbargo(1.5, 'real')).toEqual({ kind: 'unreadable' });
     expect(classifyStoredEmbargo(Buffer.from([0]), 'blob')).toEqual({ kind: 'unreadable' });
     expect(classifyStoredEmbargo(8.64e15 + 1, 'integer')).toEqual({ kind: 'unreadable' });

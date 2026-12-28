@@ -99,6 +99,17 @@ export async function readLocalized<T>(
   return { ...selected, fallback: false, stale };
 }
 
+function isValidJson(
+  data: string,
+  schema: { safeParse(value: unknown): { success: boolean } }
+): boolean {
+  try {
+    return schema.safeParse(JSON.parse(data)).success;
+  } catch {
+    return false;
+  }
+}
+
 export async function readLocalizedMany<T>(
   db: Db,
   type: SnapshotType,
@@ -126,8 +137,8 @@ export async function readLocalizedMany<T>(
   for (const id of ids) {
     const translated = requested.get(id);
     const source = english.get(id);
-    // A translation without an English snapshot is not public.
-    if (locale === 'es' && !source) continue;
+    // A translation without a schema-valid English snapshot is not public (as in `readLocalized`).
+    if (locale === 'es' && !(source && isValidJson(source.data, schema))) continue;
     const { outdated, stale } = translationStaleness(
       locale === 'es' ? (translated ?? null) : null,
       source ?? null,

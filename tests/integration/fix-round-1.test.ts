@@ -44,7 +44,7 @@ describe('review fixes: server views', () => {
 
   it('withholds the press kit for every stored value that is not an integer date', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    for (const stored of ["'soon'", "X'00'", '1.5', "'1700000000000x'"]) {
+    for (const stored of ["'soon'", "X'00'", '1.5', '1e999', "'1700000000000x'"]) {
       const { db, sqlite } = await seeded();
       sqlite.exec(
         `INSERT INTO press_kit (id, embargo_until, status) VALUES (1, ${stored}, 'idle')`
@@ -245,6 +245,13 @@ describe('review fixes: server views', () => {
     expect((await listPublishedTeam(db, 'es')).every((member) => member.slug !== 'kai')).toBe(true);
   });
 
+  async function rewriteEnglish(db: Awaited<ReturnType<typeof seeded>>['db'], entityId: string) {
+    await db
+      .update(publishedSnapshot)
+      .set({ data: '{}' })
+      .where(and(eq(publishedSnapshot.entityId, entityId), eq(publishedSnapshot.locale, 'en')));
+  }
+
   it('treats a blank grid heading as absent', async () => {
     const { db } = await seeded();
     const rows = await db
@@ -272,5 +279,18 @@ describe('review fixes: server views', () => {
       expect(view?.features?.heading).toMatch(lang === 'en' ? /Features/ : /Características/);
       expect(view?.features?.headingIsContent).toBe(false);
     }
+  });
+
+  it('requires a schema-valid English snapshot for Spanish content, in every reader', async () => {
+    const { db } = await seeded();
+    await rewriteEnglish(db, 'kai-moreno');
+    expect(await isMemberPublic(db, 'kai-moreno', 'en')).toBe(false);
+    expect(await isMemberPublic(db, 'kai-moreno', 'es')).toBe(false);
+    expect(await loadPerson(db, 'es', 'kai-moreno')).toBeNull();
+    expect((await listPublishedTeam(db, 'es')).map((member) => member.slug)).not.toContain(
+      'kai-moreno'
+    );
+    const paths = (await collectSitemapEntries(db, now)).map((entry) => entry.path);
+    expect(paths).not.toContain('/team/kai-moreno');
   });
 });

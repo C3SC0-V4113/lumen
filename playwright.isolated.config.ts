@@ -15,7 +15,7 @@ export default defineConfig({
   workers: 1,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  reporter: 'html',
+  reporter: [['html', { outputFolder: 'playwright-report-isolated' }]],
   outputDir: 'test-results/isolated',
   use: { baseURL: baseUrl, trace: 'on-first-retry' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
@@ -25,7 +25,8 @@ export default defineConfig({
       `pnpm exec wrangler d1 migrations apply lumen-local --local --persist-to ${state}`,
       'pnpm run db:seed:sql',
       `pnpm exec wrangler d1 execute lumen-local --local --persist-to ${state} --file scripts/seed.sql`,
-      '([ -d dist ] || pnpm run build)',
+      // A standalone run always builds; the combined `test:e2e` sets LUMEN_REUSE_BUILD after it built.
+      process.env.LUMEN_REUSE_BUILD ? 'true' : 'pnpm run build',
       `LUMEN_E2E_STATE=${state} pnpm exec astro preview --ignore-lock --host 127.0.0.1 --port 4175`,
     ].join(' && '),
     url: baseUrl,

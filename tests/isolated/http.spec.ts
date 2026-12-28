@@ -9,7 +9,7 @@ const fact = 'Tend a floating lighthouse';
 test.describe('press kit with a stored embargo that is not a date', () => {
   test.afterEach(() => d1('DELETE FROM press_kit;'));
 
-  for (const stored of ["'soon'", "X'00'", '1.5']) {
+  for (const stored of ["'soon'", "X'00'", '1.5', '1e999']) {
     test(`withholds the kit for ${stored} on both URLs and the sitemap`, async ({ request }) => {
       d1(
         `INSERT OR REPLACE INTO press_kit (id, embargo_until, status) VALUES (1, ${stored}, 'idle');`
@@ -29,7 +29,12 @@ test.describe('press kit with a stored embargo that is not a date', () => {
         expect(html).not.toContain('Cuida un faro flotante');
         expect(html).not.toContain('copy-status-short');
       }
-      const sitemap = await (await request.get('/sitemap.xml')).text();
+      const sitemapResponse = await request.get('/sitemap.xml');
+      expect(sitemapResponse.status()).toBe(200);
+      expect(sitemapResponse.headers()['content-type']).toContain('application/xml');
+      const sitemap = await sitemapResponse.text();
+      expect(sitemap).toContain('<urlset');
+      expect(sitemap).toContain('/team');
       expect(sitemap).not.toContain('/press-kit');
     });
   }

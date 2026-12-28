@@ -156,6 +156,9 @@ describe('mailto apply targets', () => {
     expect(getApplyTarget('mailto:jobs%E0%A4%A@lumen.example')).toBeNull();
     expect(getApplyTarget('mailto:a@lumen.example,b@lumen.example')).toBeNull();
     expect(getApplyTarget('mailto:a@b@lumen.example')).toBeNull();
+    // A control at an edge must not be trimmed away and accepted.
+    expect(getApplyTarget('mailto:ab@lumen.example%0A')).toBeNull();
+    expect(getApplyTarget('mailto:%0Aab@lumen.example')).toBeNull();
     for (const bad of ['a..b', '.ab', 'ab.', 'a%00b', 'a%7Fb', 'a%0Ab']) {
       expect(getApplyTarget(`mailto:${bad}@lumen.example`)).toBeNull();
     }

@@ -119,6 +119,7 @@ const eslintConfig = defineConfig([
     'build/**',
     'coverage/**',
     'playwright-report/**',
+    'playwright-report-isolated/**',
     'test-results/**',
     'blob-report/**',
     '.agents/**',

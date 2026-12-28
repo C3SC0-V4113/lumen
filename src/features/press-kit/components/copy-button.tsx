@@ -38,6 +38,8 @@ export function CopyButton({ text, label, copiedLabel, failedLabel, statusId }: 
   async function copy() {
     // Only the latest attempt may change the icon or the message.
     attempt.current += 1;
+    // A write queued by an earlier attempt must not land while this one is pending.
+    window.clearTimeout(timer.current);
     const current = attempt.current;
     try {
       await navigator.clipboard.writeText(text);
