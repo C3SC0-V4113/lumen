@@ -14,12 +14,24 @@ if (!password) throw new Error('E2E_PASSWORD is set by playwright.config.ts');
 
 const hash = await hashPassword(password);
 const now = Date.now();
-const statements = [`DELETE FROM user WHERE email LIKE '%@e2e.test';`];
-// The reset test changes a password, so each browser project gets an account of its own.
+// Sessions of this account cannot be deleted, to test a sign-out that D1 refuses. The trigger stays
+// in the local database, so it names one account and lets expired sessions go.
+const statements = [
+  `DROP TRIGGER IF EXISTS e2e_stuck_session;`,
+  `DELETE FROM user WHERE email LIKE '%@e2e.test';`,
+  `CREATE TRIGGER e2e_stuck_session BEFORE DELETE ON session
+   WHEN OLD.user_id = 'e2e-stuck' AND OLD.expires_at > unixepoch() * 1000
+   BEGIN SELECT RAISE(ABORT, 'unavailable'); END;`,
+];
+// Two tests change a password, so each browser project gets accounts of its own for them.
 const accounts = [
   ['admin', 'admin'],
   ['editor', 'editor'],
-  ...['chromium', 'firefox', 'webkit'].map((project) => [`reset-${project}`, 'editor']),
+  ['stuck', 'editor'],
+  ...['chromium', 'firefox', 'webkit'].flatMap((project) => [
+    [`reset-${project}`, 'editor'],
+    [`plain-${project}`, 'editor'],
+  ]),
 ];
 for (const [name, role] of accounts) {
   const id = `e2e-${name}`;

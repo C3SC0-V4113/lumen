@@ -22,6 +22,9 @@ const copy = {
     wrong: 'The email or password is not correct.',
     signedIn: 'You are signed in',
     signOut: 'Sign out',
+    emailError: 'Enter a valid email address.',
+    passwordError: 'Enter your password.',
+    failed: 'Something went wrong. Try again in a moment.',
   },
   es: {
     prefix: '/es',
@@ -32,6 +35,9 @@ const copy = {
     wrong: 'El correo o la contraseña no son correctos.',
     signedIn: 'Has iniciado sesión',
     signOut: 'Cerrar sesión',
+    emailError: 'Escribe un correo electrónico válido.',
+    passwordError: 'Escribe tu contraseña.',
+    failed: 'Algo salió mal. Inténtalo de nuevo en un momento.',
   },
 } as const;
 
@@ -49,6 +55,9 @@ async function sessionCookie(context: BrowserContext) {
   if (!cookie) throw new Error('There is no session cookie');
   return cookie;
 }
+
+/** Safari reaches buttons with Option+Tab unless the person changes a setting. */
+const tabKeys = { chromium: 'Tab', firefox: 'Tab', webkit: 'Alt+Tab' };
 
 function uniqueEmail() {
   return `person-${Date.now()}-${randomInt(1e6)}@e2e.test`;
@@ -121,28 +130,147 @@ test('answers the same for an unknown address and a wrong password', async ({ pa
   await expect(page.getByRole('alert')).toHaveText(known ?? '');
 });
 
-test('works with the keyboard and moves focus to the first invalid field', async ({
-  page,
-  browserName,
-}) => {
-  await page.goto('/cms/login');
-  const email = page.getByLabel('Email', { exact: true });
-  // The island is ready once it stops being server-rendered markup.
-  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
-  await email.focus();
-  await page.keyboard.press('Enter');
-  await expect(email).toBeFocused();
-  await expect(email).toHaveAttribute('aria-invalid', 'true');
-  await expect(email).toHaveAccessibleDescription('Enter a valid email address.');
+for (const lang of ['en', 'es'] as const) {
+  const text = copy[lang];
 
-  await page.keyboard.type('editor@e2e.test');
-  await page.keyboard.press('Tab');
-  await expect(page.getByLabel('Password', { exact: true })).toBeFocused();
-  await page.keyboard.type(password);
-  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
-  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeFocused();
-  await page.keyboard.press('Enter');
+  test(`moves focus from the button to what needs fixing in ${lang}`, async ({
+    page,
+    browserName,
+  }) => {
+    await page.goto(`${text.prefix}/cms/login`);
+    const email = page.getByLabel(text.email, { exact: true });
+    const secret = page.getByLabel(text.password, { exact: true });
+    const button = page.getByRole('button', { name: text.submit, exact: true });
+    const tab = tabKeys[browserName];
+    // The island is ready once it stops being server-rendered markup.
+    await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+
+    await button.focus();
+    await page.keyboard.press('Enter');
+    await expect(email).toBeFocused();
+    await expect(email).toHaveAttribute('aria-invalid', 'true');
+    await expect(email).toHaveAccessibleDescription(text.emailError);
+
+    await page.keyboard.type('editor@e2e.test');
+    await button.focus();
+    await page.keyboard.press('Enter');
+    await expect(secret).toBeFocused();
+    await expect(secret).toHaveAccessibleDescription(text.passwordError);
+
+    // Refused by the server: the button was disabled meanwhile, which drops the focus.
+    await page.keyboard.type('not the password');
+    await page.keyboard.press(tab);
+    await expect(button).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('alert')).toContainText(text.wrong);
+    await expect(secret).toBeFocused();
+    await expect(secret).toHaveAccessibleDescription(new RegExp(text.wrong));
+
+    await secret.fill(password);
+    await page.keyboard.press(tab);
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(`${text.prefix}/cms`);
+  });
+
+  test(`shows errors and signs in without JavaScript in ${lang}`, async ({ browser }) => {
+    const context = await browser.newContext({
+      javaScriptEnabled: false,
+      extraHTTPHeaders: { 'cf-connecting-ip': randomAddress() },
+    });
+    const page = await context.newPage();
+    const email = page.getByLabel(text.email, { exact: true });
+    const secret = page.getByLabel(text.password, { exact: true });
+
+    await signIn(page, 'not an address', '', lang);
+    await expect(email).toHaveAttribute('aria-invalid', 'true');
+    await expect(email).toHaveAccessibleDescription(text.emailError);
+    await expect(email).toHaveValue('not an address');
+    await expect(email).toBeFocused();
+    await expect(secret).toHaveAttribute('aria-invalid', 'true');
+    await expect(secret).toHaveAccessibleDescription(new RegExp(text.passwordError));
+
+    await submitSignIn(page, 'editor@e2e.test', 'not the password', lang);
+    await expect(page.getByRole('alert')).toContainText(text.wrong);
+    await expect(email).toHaveValue('editor@e2e.test');
+    await expect(secret).toHaveValue('');
+    await expect(secret).toBeFocused();
+    await expect(secret).toHaveAccessibleDescription(new RegExp(text.wrong));
+    expect(await page.content()).not.toContain('not the password');
+    expect(page.url()).not.toContain('password');
+
+    await submitSignIn(page, 'editor@e2e.test', password, lang);
+    await expect(page).toHaveURL(`${text.prefix}/cms`);
+    await context.close();
+  });
+
+  test(`says so when the session could not be ended in ${lang}`, async ({ page, context }) => {
+    // Deleting this account's sessions always fails; see setup/accounts.ts.
+    await signIn(page, 'stuck@e2e.test', password, lang);
+    await expect(page).toHaveURL(`${text.prefix}/cms`);
+    await page.getByRole('button', { name: text.signOut }).click();
+    await expect(page.getByRole('alert')).toContainText(text.failed);
+    expect((await sessionCookie(context)).value).not.toBe('');
+    expect((await page.goto(`${text.prefix}/cms`))?.status()).toBe(200);
+  });
+}
+
+test('uses an invitation and a reset link without JavaScript', async ({ page, browser }, info) => {
+  await signIn(page, 'admin@e2e.test', password);
   await expect(page).toHaveURL('/cms');
+  const email = uniqueEmail();
+  const invitation = await invite(page.request, email);
+  const created = await page.request.post('/_actions/auth.createPasswordReset', {
+    headers: { origin },
+    data: { userId: `e2e-plain-${info.project.name}`, locale: 'es' },
+  });
+  const reset = linkFrom(await created.text());
+
+  const context = await browser.newContext({
+    javaScriptEnabled: false,
+    extraHTTPHeaders: { 'cf-connecting-ip': randomAddress() },
+  });
+  const guest = await context.newPage();
+  await guest.goto(invitation.href);
+  const chosen = guest.getByLabel('New password');
+  const repeated = guest.getByLabel('Repeat the password');
+  const create = guest.getByRole('button', { name: 'Create account' });
+  await chosen.fill('too short');
+  await repeated.fill('too short');
+  await create.click();
+  await expect(chosen).toHaveAttribute('aria-invalid', 'true');
+  await expect(chosen).toHaveAccessibleDescription(/Use at least 12 characters\./);
+  await expect(chosen).toBeFocused();
+  await expect(chosen).toHaveValue('');
+  await expect(guest.getByLabel('Email', { exact: true })).toHaveValue(email);
+
+  await chosen.fill(nextPassword);
+  await repeated.fill(`${nextPassword}-other`);
+  await create.click();
+  await expect(repeated).toHaveAccessibleDescription('The two passwords do not match.');
+  await expect(repeated).toBeFocused();
+  await expect(chosen).not.toHaveAttribute('aria-invalid');
+  await chosen.fill(nextPassword);
+  await repeated.fill(nextPassword);
+  await create.click();
+  await expect(guest).toHaveURL('/cms/login');
+  await submitSignIn(guest, email, nextPassword);
+  await expect(guest).toHaveURL('/cms');
+  await guest.getByRole('button', { name: 'Sign out' }).click();
+
+  await guest.goto(reset.href);
+  const save = guest.getByRole('button', { name: 'Guardar contraseña' });
+  await save.click();
+  await expect(guest.getByLabel('Contraseña nueva')).toHaveAccessibleDescription(
+    /Usa al menos 12 caracteres\./
+  );
+  await expect(guest.getByLabel('Contraseña nueva')).toBeFocused();
+  await guest.getByLabel('Contraseña nueva').fill(nextPassword);
+  await guest.getByLabel('Repite la contraseña').fill(nextPassword);
+  await save.click();
+  await expect(guest).toHaveURL('/es/cms/login');
+  await submitSignIn(guest, `plain-${info.project.name}@e2e.test`, nextPassword, 'es');
+  await expect(guest).toHaveURL('/es/cms');
+  await context.close();
 });
 
 test('accepts an invitation once', async ({ page, browser }) => {
@@ -304,7 +432,6 @@ test('hides the CMS and the auth library, and protects every response', async ({
     '/cms/invite': 410,
     '/es/cms/reset?token=made-up': 410,
     '/api/auth/get-session': 404,
-    '/api/auth/sign-up/email': 404,
     '/cms/api/auth/get-session': 404,
   };
   for (const [path, status] of Object.entries(expectations)) {
@@ -317,18 +444,23 @@ test('hides the CMS and the auth library, and protects every response', async ({
   }
 });
 
-test('signs in without JavaScript and never puts the password in the URL', async ({ browser }) => {
-  const context = await browser.newContext({
-    javaScriptEnabled: false,
-    extraHTTPHeaders: { 'cf-connecting-ip': randomAddress() },
+test('has no way to sign up', async ({ request }) => {
+  const email = uniqueEmail();
+  for (const path of ['/api/auth/sign-up/email', '/cms/api/auth/sign-up/email']) {
+    const response = await request.post(path, {
+      headers: { origin },
+      data: { email, password, name: 'Uninvited' },
+    });
+    expect(response.status(), path).toBe(404);
+    expect(response.headers()['set-cookie'], path).toBeUndefined();
+  }
+  const page = await request.get('/cms/login');
+  const csrf = /name="csrf"[^>]*value="([^"]+)"/.exec(await page.text())?.[1] ?? '';
+  const signedIn = await request.post('/_actions/auth.signIn', {
+    headers: { origin },
+    multipart: { email, password, csrf },
   });
-  const page = await context.newPage();
-  await signIn(page, 'editor@e2e.test', 'not the password');
-  await expect(page.getByRole('alert')).toContainText('not correct');
-  expect(page.url()).not.toContain('password');
-  await submitSignIn(page, 'editor@e2e.test', password);
-  await expect(page).toHaveURL('/cms');
-  await context.close();
+  expect(signedIn.status()).toBe(401);
 });
 
 test('the auth pages break no content security rule and fit a 320px screen', async ({ page }) => {

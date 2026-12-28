@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { hashLinkToken, usableSecret } from '@/features/auth/server/crypto';
 import { issueCsrfToken, verifyCsrfToken } from '@/features/auth/server/csrf';
 import { trustDevice, trustedDeviceId } from '@/features/auth/server/trusted-device';
-import { authErrorKey } from '@/features/auth/shared/messages';
+import { authErrorKey, knownFieldErrors } from '@/features/auth/shared/messages';
 import { newPasswordSchema, signInSchema } from '@/features/auth/shared/schemas';
 
 import type { CookieJar } from '@/features/auth/server/cookies';
@@ -127,6 +127,27 @@ describe('auth input', () => {
     const password = 'a'.repeat(length);
     const input = { csrf: 'x', token: 'x', password, confirmPassword: password };
     expect(newPasswordSchema.safeParse(input).success).toBe(true);
+  });
+
+  it('passes only known fields and messages back to the page', () => {
+    expect(
+      knownFieldErrors({
+        email: ['auth.error.email'],
+        password: ['Too small: "secret phrase"', 'auth.error.passwordShort'],
+        confirmPassword: ['something else'],
+        csrf: ['auth.error.email'],
+      })
+    ).toEqual({
+      email: { type: 'server', message: 'auth.error.email' },
+      password: { type: 'server', message: 'auth.error.passwordShort' },
+    });
+  });
+
+  it('takes the language from the form, and only one that exists', () => {
+    const input = { csrf: 'x', email: 'ana@example.com', password: 'p' };
+    expect(signInSchema.parse({ ...input, locale: 'es' }).locale).toBe('es');
+    expect(signInSchema.parse(input).locale).toBe('en');
+    expect(signInSchema.safeParse({ ...input, locale: '//evil' }).success).toBe(false);
   });
 
   it('shows a generic message for codes it does not know', () => {
