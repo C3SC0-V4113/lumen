@@ -69,7 +69,7 @@ export async function loadSignInPage(
   if (next) query.set('next', next);
   return {
     kind: 'form',
-    ended: astro.url.searchParams.has(SESSION_ENDED),
+    ended: astro.url.searchParams.get(SESSION_ENDED) === '1',
     form: {
       csrf: issueCsrfToken(astro.cookies, environment.secret, 'sign-in', environment.secure),
       action: `?${query}`,

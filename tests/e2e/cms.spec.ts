@@ -237,9 +237,11 @@ for (const javaScriptEnabled of [true, false]) {
       page,
       context,
     }) => {
-      await page.goto('/cms/login?next=%2Fcms');
-      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-      await expect(page.getByRole('status')).toHaveCount(0);
+      for (const query of ['ended=0', 'ended=', 'next=%2Fcms']) {
+        await page.goto(`/cms/login?${query}`);
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+        await expect(page.getByRole('status')).toHaveCount(0);
+      }
       await submit(page, 'editor');
       await expect(page).toHaveURL('/cms');
       await endSession(context);
