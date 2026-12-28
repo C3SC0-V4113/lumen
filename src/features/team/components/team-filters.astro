@@ -1,0 +1,72 @@
+---
+import { Button, buttonVariants } from '../../../components/ui/button';
+import { Field, FieldLabel } from '../../../components/ui/field';
+import { Input } from '../../../components/ui/input';
+import { disciplines } from '../../../db/enums';
+import { getLocalizedPath, t, type Locale } from '../../../i18n';
+import { teamQuery, type Discipline, type TeamParams } from '../shared/params';
+import { disciplineKeys } from '../shared/presentation';
+
+interface Props {
+  lang: Locale;
+  params: TeamParams;
+  counts: Record<Discipline, number>;
+  matchingTotal: number;
+}
+const { lang, params, counts, matchingTotal } = Astro.props;
+const base = getLocalizedPath('/team', lang);
+const chips = [
+  { key: undefined, label: t(lang, 'team.filter.all'), count: matchingTotal },
+  ...disciplines.map((discipline) => ({
+    key: discipline,
+    label: t(lang, disciplineKeys[discipline]),
+    count: counts[discipline],
+  })),
+].map((chip) => ({
+  ...chip,
+  active: chip.key === params.discipline,
+  href: `${base}${teamQuery({ discipline: chip.key, q: params.q })}#team-results`,
+}));
+---
+
+<div class="border-y border-border px-5 py-5 md:px-8">
+  <div class="mx-auto flex max-w-7xl flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+    <div role="group" aria-label={t(lang, 'team.filter.label')}>
+      <ul role="list" class="flex flex-wrap gap-2">
+        {chips.map((chip) => (
+          <li>
+            <a
+              class={buttonVariants({
+                variant: chip.active ? 'default' : 'outline',
+                size: 'touch',
+              })}
+              href={chip.href}
+              aria-current={chip.active ? 'true' : undefined}
+            >
+              {chip.label}
+              <span class="font-mono text-xs">{chip.count}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+    <form method="get" action={`${base}#team-results`} role="search" class="flex items-end gap-2">
+      {params.discipline && <input type="hidden" name="discipline" value={params.discipline} />}
+      <Field className="min-w-0 flex-1 lg:w-64 lg:flex-none">
+        <FieldLabel htmlFor="team-search">{t(lang, 'team.search.label')}</FieldLabel>
+        <Input
+          id="team-search"
+          type="search"
+          name="q"
+          defaultValue={params.q}
+          maxLength={80}
+          autoComplete="off"
+          className="min-h-11"
+        />
+      </Field>
+      <Button type="submit" size="touch">
+        {t(lang, 'team.search.submit')}
+      </Button>
+    </form>
+  </div>
+</div>

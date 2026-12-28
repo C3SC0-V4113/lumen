@@ -1,0 +1,135 @@
+---
+import { Users } from 'lucide-react';
+
+import ContentNotices from '../../../components/common/content-notices.astro';
+import PageHeading from '../../../components/common/page-heading.astro';
+import { Badge } from '../../../components/ui/badge';
+import { buttonVariants } from '../../../components/ui/button';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '../../../components/ui/empty';
+import { getLocalizedPath, t, tf, type Locale } from '../../../i18n';
+import { contentLang } from '../../../i18n/content';
+import Site from '../../../layouts/site.astro';
+import { disciplineKeys } from '../../team/shared/presentation';
+import { formatDeadline, jobStatusKeys } from '../shared/apply';
+
+import type { JobsIndexView } from '../server/views';
+
+interface Props {
+  lang: Locale;
+  view: JobsIndexView;
+}
+const { lang, view } = Astro.props;
+const groups = [
+  { id: 'open', title: t(lang, 'jobs.open.title'), jobs: view.open },
+  { id: 'past', title: t(lang, 'jobs.past.title'), jobs: view.past },
+].filter((group) => group.id === 'open' || group.jobs.length > 0);
+---
+
+<Site lang={lang} title={t(lang, 'jobs.meta.title')} description={t(lang, 'jobs.meta.description')}>
+  <section class="px-5 pt-12 pb-10 md:px-8 md:pt-20" aria-labelledby="jobs-title">
+    <div class="mx-auto max-w-7xl">
+      <PageHeading
+        id="jobs-title"
+        eyebrow={t(lang, 'jobs.eyebrow')}
+        title={t(lang, 'jobs.title')}
+        intro={t(lang, 'jobs.intro')}
+      >
+        <ContentNotices
+          slot="notices"
+          lang={lang}
+          fallback={view.notices.fallback}
+          stale={view.notices.stale}
+        />
+      </PageHeading>
+    </div>
+  </section>
+
+  {groups.map((group) => (
+    <section class="px-5 py-8 md:px-8" aria-labelledby={`jobs-${group.id}`}>
+      <div class="mx-auto flex max-w-7xl flex-col gap-5">
+        <h2 id={`jobs-${group.id}`} class="font-heading text-3xl md:text-4xl">
+          {group.title}
+        </h2>
+        {group.jobs.length === 0 && group.id === 'open' && view.sourceOpenCount > 0 ? (
+          <Empty>
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <Users aria-hidden="true" />
+              </EmptyMedia>
+              <EmptyTitle>{t(lang, 'jobs.hidden.title')}</EmptyTitle>
+              <EmptyDescription>{t(lang, 'jobs.hidden.body')}</EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              <a
+                class={buttonVariants({ variant: 'default', size: 'touch' })}
+                href={getLocalizedPath('/jobs', 'en')}
+                hreflang="en"
+              >
+                {t(lang, 'jobs.hidden.cta')}
+              </a>
+            </EmptyContent>
+          </Empty>
+        ) : group.jobs.length > 0 ? (
+          <ul role="list" class="grid gap-4 md:grid-cols-2">
+            {group.jobs.map((job) => (
+              <li class="min-w-0">
+                <a
+                  class="group flex h-full flex-col gap-3 rounded-2xl border border-border bg-card p-6 transition-colors hover:border-primary"
+                  href={getLocalizedPath(`/jobs/${job.slug}`, lang)}
+                >
+                  <span class="flex flex-wrap items-center gap-2">
+                    <Badge variant={job.status === 'open' ? 'default' : 'outline'}>
+                      {t(lang, jobStatusKeys[job.status as keyof typeof jobStatusKeys])}
+                    </Badge>
+                    <span class="font-mono text-xs tracking-wider text-muted-foreground uppercase">
+                      {t(lang, disciplineKeys[job.discipline])}
+                    </span>
+                  </span>
+                  <span
+                    class="font-heading text-2xl break-words group-hover:text-primary"
+                    lang={contentLang(lang, job.fallback)}
+                  >
+                    {job.title}
+                  </span>
+                  <span class="text-muted-foreground" lang={contentLang(lang, job.fallback)}>
+                    {job.locationLabel}
+                  </span>
+                  {job.status === 'open' && job.showDeadline && job.closesAt !== null && (
+                    <span class="text-sm text-muted-foreground">
+                      {tf(lang, 'jobs.closesOn', { date: formatDeadline(job.closesAt, lang) })}
+                    </span>
+                  )}
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <Empty>
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <Users aria-hidden="true" />
+              </EmptyMedia>
+              <EmptyTitle>{t(lang, 'jobs.empty.title')}</EmptyTitle>
+              <EmptyDescription>{t(lang, 'jobs.empty.body')}</EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              <a
+                class={buttonVariants({ variant: 'outline', size: 'touch' })}
+                href={getLocalizedPath('/team', lang)}
+              >
+                {t(lang, 'jobs.empty.cta')}
+              </a>
+            </EmptyContent>
+          </Empty>
+        )}
+      </div>
+    </section>
+  ))}
+</Site>

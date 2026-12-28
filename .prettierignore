@@ -22,6 +22,7 @@ package-lock.json
 .react-scan
 # Test reports; Playwright's HTML report bundles minified trace-viewer scripts.
 playwright-report
+playwright-report-isolated
 test-results
 blob-report
 # A CLAUDE.md symlink checks out on Windows as a text file without a trailing

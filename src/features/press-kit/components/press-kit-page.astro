@@ -1,0 +1,183 @@
+---
+import { CopyButton } from './copy-button';
+import ContentNotices from '../../../components/common/content-notices.astro';
+import PageHeading from '../../../components/common/page-heading.astro';
+import { t, tf, type Locale } from '../../../i18n';
+import { contentLang } from '../../../i18n/content';
+import { formatDate } from '../../../i18n/date';
+import Site from '../../../layouts/site.astro';
+import { mailtoHref } from '../../../lib/mailto';
+
+import type { PressKitView } from '../server/views';
+
+interface Props {
+  lang: Locale;
+  view: NonNullable<PressKitView>;
+}
+const { lang, view } = Astro.props;
+---
+
+<Site
+  lang={lang}
+  title={t(lang, 'presskit.meta.title')}
+  description={t(lang, 'presskit.meta.description')}
+  noindex={view.embargoed}
+  alternates={view.embargoed ? undefined : view.alternates}
+>
+  {view.embargoed ? (
+    <section class="px-5 pt-12 pb-16 md:px-8 md:pt-20" aria-labelledby="press-title">
+      <div class="mx-auto flex max-w-7xl flex-col gap-6">
+        <PageHeading
+          id="press-title"
+          eyebrow={t(lang, 'presskit.eyebrow')}
+          title={t(lang, 'presskit.embargo.title')}
+          intro={
+            view.until
+              ? tf(lang, 'presskit.embargo.body', { date: formatDate(view.until, lang) })
+              : t(lang, 'presskit.embargo.unavailable')
+          }
+        />
+        <p class="text-lg wrap-anywhere">
+          {t(lang, 'presskit.embargo.contact')}{' '}
+          <a class="text-primary underline underline-offset-4" href={mailtoHref(view.email)}>
+            {view.email}
+          </a>
+        </p>
+      </div>
+    </section>
+  ) : (
+    <>
+      <section class="px-5 pt-12 pb-10 md:px-8 md:pt-20" aria-labelledby="press-title">
+        <div class="mx-auto max-w-7xl">
+          <PageHeading
+            id="press-title"
+            eyebrow={t(lang, 'presskit.eyebrow')}
+            title={t(lang, 'presskit.title')}
+            intro={t(lang, 'presskit.intro')}
+          >
+            <ContentNotices
+              slot="notices"
+              lang={lang}
+              fallback={view.notices.fallback}
+              stale={view.notices.stale}
+            />
+          </PageHeading>
+        </div>
+      </section>
+
+      <div class="px-5 py-8 md:px-8">
+        <div class="mx-auto grid max-w-7xl gap-12 lg:grid-cols-3">
+          <section class="flex flex-col gap-4" aria-labelledby="press-facts">
+            <h2 id="press-facts" class="font-heading text-3xl">
+              {t(lang, 'presskit.facts.title')}
+            </h2>
+            <dl class="divide-y divide-border border-y border-border">
+              <div class="flex flex-col gap-1 py-3">
+                <dt class="font-mono text-xs tracking-widest text-muted-foreground uppercase">
+                  {t(lang, 'presskit.facts.developer')}
+                </dt>
+                <dd>{tf(lang, 'presskit.facts.developerValue', { count: view.teamSize })}</dd>
+              </div>
+              <div class="flex flex-col gap-1 py-3">
+                <dt class="font-mono text-xs tracking-widest text-muted-foreground uppercase">
+                  {t(lang, 'presskit.facts.release')}
+                </dt>
+                <dd lang={contentLang(lang, view.gameFallback)}>{view.release}</dd>
+              </div>
+              <div class="flex flex-col gap-1 py-3">
+                <dt class="font-mono text-xs tracking-widest text-muted-foreground uppercase">
+                  {t(lang, 'presskit.facts.platforms')}
+                </dt>
+                <dd lang={contentLang(lang, view.gameFallback)}>{view.platforms}</dd>
+              </div>
+              <div class="flex flex-col gap-1 py-3">
+                <dt class="font-mono text-xs tracking-widest text-muted-foreground uppercase">
+                  {t(lang, 'presskit.facts.languages')}
+                </dt>
+                <dd>{t(lang, 'presskit.facts.languagesValue')}</dd>
+              </div>
+              <div class="flex flex-col gap-1 py-3">
+                <dt class="font-mono text-xs tracking-widest text-muted-foreground uppercase">
+                  {t(lang, 'presskit.facts.price')}
+                </dt>
+                <dd>{t(lang, 'presskit.facts.priceValue')}</dd>
+              </div>
+              <div class="flex flex-col gap-1 py-3">
+                <dt class="font-mono text-xs tracking-widest text-muted-foreground uppercase">
+                  {t(lang, 'presskit.facts.contact')}
+                </dt>
+                <dd class="wrap-anywhere">
+                  <a
+                    class="text-primary underline underline-offset-4"
+                    href={mailtoHref(view.email)}
+                  >
+                    {view.email}
+                  </a>
+                </dd>
+              </div>
+            </dl>
+          </section>
+
+          <div class="flex flex-col gap-12 lg:col-span-2">
+            <section class="flex flex-col gap-8" aria-labelledby="press-about">
+              <h2 id="press-about" class="font-heading text-3xl">
+                {t(lang, 'presskit.about.title')}
+              </h2>
+              <div class="flex max-w-prose flex-col gap-4">
+                <h3 class="text-xl font-semibold">{t(lang, 'presskit.short.title')}</h3>
+                <p
+                  class="text-lg leading-relaxed text-muted-foreground"
+                  lang={contentLang(lang, view.gameFallback)}
+                >
+                  {view.shortDescription}
+                </p>
+                <div class="flex flex-col gap-2">
+                  <CopyButton
+                    client:only="react"
+                    statusId="copy-status-short"
+                    text={view.shortDescription}
+                    label={t(lang, 'presskit.copyShort')}
+                    copiedLabel={t(lang, 'presskit.copied')}
+                    failedLabel={t(lang, 'presskit.copyFailed')}
+                  />
+                  <p id="copy-status-short" role="status" class="min-h-6 text-sm"></p>
+                </div>
+              </div>
+              <div class="flex max-w-prose flex-col gap-4">
+                <h3 class="text-xl font-semibold">{t(lang, 'presskit.long.title')}</h3>
+                <div
+                  class="flex flex-col gap-4 text-lg leading-relaxed text-muted-foreground"
+                  lang={contentLang(lang, view.gameFallback)}
+                >
+                  {view.longParagraphs.map((paragraph) => (
+                    <p>{paragraph}</p>
+                  ))}
+                </div>
+                <div class="flex flex-col gap-2">
+                  <CopyButton
+                    client:only="react"
+                    statusId="copy-status-long"
+                    text={view.longParagraphs.join('\n\n')}
+                    label={t(lang, 'presskit.copyLong')}
+                    copiedLabel={t(lang, 'presskit.copied')}
+                    failedLabel={t(lang, 'presskit.copyFailed')}
+                  />
+                  <p id="copy-status-long" role="status" class="min-h-6 text-sm"></p>
+                </div>
+              </div>
+            </section>
+
+            <section class="flex max-w-prose flex-col gap-3" aria-labelledby="press-assets">
+              <h2 id="press-assets" class="font-heading text-3xl">
+                {t(lang, 'presskit.assets.title')}
+              </h2>
+              <p class="text-lg leading-relaxed text-muted-foreground">
+                {t(lang, 'presskit.assets.body')}
+              </p>
+            </section>
+          </div>
+        </div>
+      </div>
+    </>
+  )}
+</Site>

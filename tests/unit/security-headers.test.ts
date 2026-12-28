@@ -128,6 +128,40 @@ describe('security headers', () => {
     expect(view.headers.get('x-frame-options')).toBe('DENY');
   });
 
+  it('answers the last resort in the visitor language and never indexable, in production too', async () => {
+    const failing = async (): Promise<Response> => {
+      throw new Error('render failed');
+    };
+    const answer = (...args: Parameters<typeof renderErrorPageSafely>) =>
+      renderErrorPageSafely(...args);
+    for (const siteEnv of ['production', 'staging']) {
+      const view = await answer(
+        { errorLocale: 'es' },
+        failing,
+        new URL('https://example.com/es/team'),
+        siteEnv
+      );
+      expect(view.status).toBe(500);
+      expect(await view.text()).toBe('Error interno del servidor');
+      expect(view.headers.get('content-language')).toBe('es');
+      expect(view.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+      {
+        const view = await answer(
+          { errorPageFailed: true },
+          failing,
+          new URL('https://example.com/es/team'),
+          siteEnv
+        );
+        expect(await view.text()).toBe('Error interno del servidor');
+      }
+      {
+        const view = await answer({}, failing, new URL('https://example.com/team'), siteEnv);
+        expect(await view.text()).toBe('Internal Server Error');
+        expect(view.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+      }
+    }
+  });
+
   it('marks non-production environments as noindex', () => {
     expect(getRobotsTag('local')).toBe('noindex, nofollow');
     expect(getRobotsTag('staging')).toBe('noindex, nofollow');
