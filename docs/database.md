@@ -293,6 +293,98 @@ erDiagram
     media_asset
 ```
 
+## Accounts and access
+
+```mermaid
+erDiagram
+    team_member o|--o{ user : linked_set_null
+    team_member o|--o{ invitation : linked_set_null
+    user ||--o{ session : has
+    user ||--o{ account : has
+    user ||--o{ password_reset : target_of
+    user ||--o{ password_reset : created
+    user o|--o{ invitation : created
+
+    user {
+        text id PK
+        text name
+        text email UK
+        integer email_verified
+        text image
+        text role "userRole"
+        text team_member_id FK
+        integer active
+        integer credential_version
+        integer created_at
+        integer updated_at
+    }
+    session {
+        text id PK
+        text token UK
+        text user_id FK
+        integer credential_version
+        integer expires_at
+        text ip_address "always null"
+        text user_agent "always null"
+        integer created_at
+        integer updated_at
+    }
+    account {
+        text id PK
+        text account_id
+        text provider_id
+        text user_id FK
+        text access_token
+        text refresh_token
+        text id_token
+        integer access_token_expires_at
+        integer refresh_token_expires_at
+        text scope
+        text password "scrypt hash"
+        integer created_at
+        integer updated_at
+    }
+    verification {
+        text id PK
+        text identifier
+        text value
+        integer expires_at
+        integer created_at
+        integer updated_at
+    }
+    invitation {
+        text id PK
+        text token_hash UK
+        text email
+        text name
+        text role "userRole"
+        text team_member_id FK
+        text created_by FK
+        integer created_at
+        integer expires_at
+        integer used_at
+        integer revoked_at
+        text claim_id
+    }
+    password_reset {
+        text id PK
+        text token_hash UK
+        text user_id FK
+        text created_by FK
+        integer created_at
+        integer expires_at
+        integer used_at
+        integer revoked_at
+        text claim_id
+    }
+    auth_rate_limit {
+        text key PK
+        integer count
+        integer reset_at
+    }
+    team_member
+```
+
 ## Notes
 
 - The draft tables hold editable and review content; `published_snapshot` holds the published version. Public reads use snapshots only.
@@ -300,5 +392,8 @@ erDiagram
 - `audit_log.actor_id` intentionally has no foreign key; see [ADR 0006](adr/0006-public-reads-use-published-snapshots.md).
 - `settings` and `press_kit` are single-row tables constrained to `id = 1`.
 - Enum columns are enforced with SQL `CHECK` constraints generated from `src/db/enums.ts`.
-- Every foreign key cascades on delete except the nullable `game.cover_media_id` and `team_member.portrait_media_id` references, which use `SET NULL`.
-- Better Auth tables arrive in phase 6 and are not in this schema yet.
+- Every foreign key cascades on delete except the nullable `game.cover_media_id`, `team_member.portrait_media_id`, `user.team_member_id` and `invitation.team_member_id` references, which use `SET NULL`.
+- `user`, `session`, `account` and `verification` follow Better Auth's core schema. `verification` and the OAuth columns of `account` are required by the library and stay empty. See [ADR 0008](adr/0008-authentication-and-sessions.md).
+- A session is valid only while its `credential_version` matches the user's. Change `user.active` through `setUserActive`, never with a bare update.
+- `claim_id` identifies the request that used a link. It has no foreign key because it is written before the invited user exists.
+- `auth_rate_limit.key` is an HMAC, so the table holds no address or email. Expired rows are removed by later attempts.

@@ -520,3 +520,148 @@ export const newsletterSubscriber = sqliteTable(
     index('newsletter_created_idx').on(t.createdAt),
   ]
 );
+
+/**
+ * `user`, `session`, `account` and `verification` follow Better Auth's core schema; property names
+ * must match its field names. Lumen adds the role, activation, team link and credential version.
+ */
+export const user = sqliteTable(
+  'user',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    email: text('email').notNull().unique(),
+    emailVerified: integer('email_verified', { mode: 'boolean' }).notNull().default(false),
+    image: text('image'),
+    role: enumText('role', 'userRole').notNull(),
+    teamMemberId: text('team_member_id').references(() => teamMember.id, { onDelete: 'set null' }),
+    active: integer('active', { mode: 'boolean' }).notNull().default(true),
+    /** Bumped by a password reset or deactivation; sessions carrying an older value are void. */
+    credentialVersion: integer('credential_version').notNull().default(1),
+    createdAt: ms('created_at').notNull(),
+    updatedAt: ms('updated_at').notNull(),
+  },
+  (t) => [
+    enumCheck('user_role_check', t.role, 'userRole'),
+    check('user_email_normalized_check', sql`email = lower(trim(email))`),
+    check('user_active_check', sql`active IN (0, 1)`),
+    check('user_credential_version_check', sql`credential_version >= 1`),
+    index('user_team_member_idx').on(t.teamMemberId),
+  ]
+);
+export const session = sqliteTable(
+  'session',
+  {
+    id: text('id').primaryKey(),
+    token: text('token').notNull().unique(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    credentialVersion: integer('credential_version').notNull(),
+    expiresAt: ms('expires_at').notNull(),
+    ipAddress: text('ip_address'),
+    userAgent: text('user_agent'),
+    createdAt: ms('created_at').notNull(),
+    updatedAt: ms('updated_at').notNull(),
+  },
+  (t) => [index('session_user_idx').on(t.userId), index('session_expires_idx').on(t.expiresAt)]
+);
+export const account = sqliteTable(
+  'account',
+  {
+    id: text('id').primaryKey(),
+    accountId: text('account_id').notNull(),
+    providerId: text('provider_id').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    accessToken: text('access_token'),
+    refreshToken: text('refresh_token'),
+    idToken: text('id_token'),
+    accessTokenExpiresAt: ms('access_token_expires_at'),
+    refreshTokenExpiresAt: ms('refresh_token_expires_at'),
+    scope: text('scope'),
+    password: text('password'),
+    createdAt: ms('created_at').notNull(),
+    updatedAt: ms('updated_at').notNull(),
+  },
+  (t) => [
+    index('account_user_idx').on(t.userId),
+    uniqueIndex('account_provider_unique').on(t.providerId, t.accountId),
+  ]
+);
+export const verification = sqliteTable(
+  'verification',
+  {
+    id: text('id').primaryKey(),
+    identifier: text('identifier').notNull(),
+    value: text('value').notNull(),
+    expiresAt: ms('expires_at').notNull(),
+    createdAt: ms('created_at').notNull(),
+    updatedAt: ms('updated_at').notNull(),
+  },
+  (t) => [index('verification_identifier_idx').on(t.identifier)]
+);
+
+/**
+ * One-time links. Only the token hash is stored. `claimId` is written by the request that uses the
+ * link, so later statements in the same batch act only for the winner. It has no foreign key
+ * because it is set before the invited user row exists.
+ */
+export const invitation = sqliteTable(
+  'invitation',
+  {
+    id: text('id').primaryKey(),
+    tokenHash: text('token_hash').notNull().unique(),
+    email: text('email').notNull(),
+    name: text('name').notNull(),
+    role: enumText('role', 'userRole').notNull(),
+    teamMemberId: text('team_member_id').references(() => teamMember.id, { onDelete: 'set null' }),
+    /** Null only for links created by the operator script. */
+    createdBy: text('created_by').references(() => user.id, { onDelete: 'cascade' }),
+    createdAt: ms('created_at').notNull(),
+    expiresAt: ms('expires_at').notNull(),
+    usedAt: ms('used_at'),
+    revokedAt: ms('revoked_at'),
+    claimId: text('claim_id'),
+  },
+  (t) => [
+    enumCheck('invitation_role_check', t.role, 'userRole'),
+    check('invitation_email_normalized_check', sql`email = lower(trim(email))`),
+    index('invitation_email_idx').on(t.email),
+    index('invitation_expires_idx').on(t.expiresAt),
+  ]
+);
+export const passwordReset = sqliteTable(
+  'password_reset',
+  {
+    id: text('id').primaryKey(),
+    tokenHash: text('token_hash').notNull().unique(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    createdBy: text('created_by')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    createdAt: ms('created_at').notNull(),
+    expiresAt: ms('expires_at').notNull(),
+    usedAt: ms('used_at'),
+    revokedAt: ms('revoked_at'),
+    claimId: text('claim_id'),
+  },
+  (t) => [
+    index('password_reset_user_idx').on(t.userId),
+    index('password_reset_expires_idx').on(t.expiresAt),
+  ]
+);
+
+/** Fixed-window counters. Keys are keyed hashes, so the table holds no address or email. */
+export const authRateLimit = sqliteTable(
+  'auth_rate_limit',
+  {
+    key: text('key').primaryKey(),
+    count: integer('count').notNull(),
+    resetAt: ms('reset_at').notNull(),
+  },
+  (t) => [index('auth_rate_limit_reset_idx').on(t.resetAt)]
+);
