@@ -8,6 +8,8 @@ describe('safeReturnPath', () => {
     ['/cms/team/kai-moreno', '/cms/team/kai-moreno'],
     ['/cms/team?status=review&page=2', '/cms/team?status=review&page=2'],
     ['/es/cms/team', '/cms/team'],
+    ['/cms/', '/cms'],
+    ['/es/cms/team/?q=a*b', '/cms/team?q=a*b'],
   ])('accepts %s', (value, english) => {
     expect(safeReturnPath(value, 'en')).toBe(english);
     expect(safeReturnPath(value, 'es')).toBe(`/es${english}`);
@@ -36,7 +38,9 @@ describe('safeReturnPath', () => {
     '/team',
     '/cmsx',
     '/CMS',
+    '/cms//',
     '/cms/login',
+    '/cms/login/',
     '/es/cms/login?next=x',
     '/cms/invite',
     '/cms/reset?token=x',
@@ -56,11 +60,12 @@ describe('signInPath', () => {
 
   it('remembers the page, without the action that was refused', () => {
     expect(from('/es/cms/team?page=2&_action=team.save')).toBe(
-      '/es/cms/login?next=%2Fes%2Fcms%2Fteam%3Fpage%3D2'
+      '/es/cms/login?ended=1&next=%2Fes%2Fcms%2Fteam%3Fpage%3D2'
     );
+    expect(from('/es/cms/?page=2')).toBe('/es/cms/login?ended=1&next=%2Fes%2Fcms%3Fpage%3D2');
   });
 
   it('forgets a page it would not return to', () => {
-    expect(from('/es/cms/a%2Fb')).toBe('/es/cms/login');
+    expect(from('/es/cms/a%2Fb')).toBe('/es/cms/login?ended=1');
   });
 });

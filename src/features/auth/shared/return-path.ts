@@ -1,8 +1,8 @@
 import { getLocalizedPath, type Locale } from '@/i18n';
 
 const MAX_LENGTH = 512;
-/** A plain path under `/cms` in either language, with an optional query. Nothing encoded. */
-const PATTERN = /^(?:\/es)?\/cms(?:\/[\w-]+)*(?:\?[\w\-.~%=&+]*)?$/;
+/** A plain path under `/cms` in either language, with an optional query. No encoded path. */
+const PATTERN = /^(?:\/es)?\/cms(?:\/[\w-]+)*\/?(?:\?[\w\-.~*%=&+]*)?$/;
 const PUBLIC_PAGE = /^\/cms\/(?:login|invite|reset)(?:\/|\?|$)/;
 
 /**
@@ -13,17 +13,20 @@ const PUBLIC_PAGE = /^\/cms\/(?:login|invite|reset)(?:\/|\?|$)/;
 export function safeReturnPath(value: unknown, locale: Locale): string | null {
   if (typeof value !== 'string' || value.length > MAX_LENGTH || !PATTERN.test(value)) return null;
   const [path, query] = value.split('?');
-  const english = getLocalizedPath(path, 'en');
+  const english = getLocalizedPath(path.replace(/\/$/, ''), 'en');
   if (PUBLIC_PAGE.test(english)) return null;
-  const target = getLocalizedPath(path, locale);
+  const target = getLocalizedPath(english, locale);
   return query ? `${target}?${query}` : target;
 }
 
-/** The sign-in page that comes back to `url` afterwards, if that is a page to come back to. */
+/** Marks the sign-in page of somebody whose session ended, whatever page they were on. */
+export const SESSION_ENDED = 'ended';
+
+/** Where an ended session goes: the sign-in page, which comes back to `url` if it can. */
 export function signInPath(url: URL, locale: Locale): string {
   const query = new URLSearchParams(url.search);
   query.delete('_action');
   const next = safeReturnPath(`${url.pathname}${query.size ? `?${query}` : ''}`, locale);
-  const signIn = getLocalizedPath('/cms/login', locale);
-  return next ? `${signIn}?${new URLSearchParams({ next })}` : signIn;
+  const recovery = new URLSearchParams({ [SESSION_ENDED]: '1', ...(next && { next }) });
+  return `${getLocalizedPath('/cms/login', locale)}?${recovery}`;
 }

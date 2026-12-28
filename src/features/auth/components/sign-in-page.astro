@@ -21,11 +21,13 @@ const { lang, page } = Astro.props;
   <AuthPage lang={lang} title="auth.unavailable.title" description="auth.unavailable.description" />
 ) : (
   <AuthPage lang={lang} title="auth.signIn.title" description="auth.signIn.description">
-    {page.form.next && !page.form.error && (
+    {page.ended && !page.form.error && (
       <Alert role="status" className="mb-5">
         <Clock aria-hidden="true" />
         <AlertTitle>{t(lang, 'auth.signIn.sessionEnded.title')}</AlertTitle>
-        <AlertDescription>{t(lang, 'auth.signIn.sessionEnded.description')}</AlertDescription>
+        {page.form.next && (
+          <AlertDescription>{t(lang, 'auth.signIn.sessionEnded.description')}</AlertDescription>
+        )}
       </Alert>
     )}
     <SignInForm client:load lang={lang} {...page.form} />

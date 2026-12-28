@@ -6,7 +6,7 @@ import { issueCsrfToken } from './csrf';
 import { findInvitationEmail, findPasswordResetEmail } from './links';
 import { authEnvironment, getCurrentUser, logAuthFailure } from './request';
 import { authErrorKey, knownFieldErrors, type FieldErrors } from '../shared/messages';
-import { safeReturnPath } from '../shared/return-path';
+import { safeReturnPath, SESSION_ENDED } from '../shared/return-path';
 
 import type { AstroGlobal } from 'astro';
 
@@ -19,7 +19,7 @@ interface FormProps {
 
 export type SignInPage =
   | { kind: 'unavailable' }
-  | { kind: 'form'; form: FormProps & { email: string; next: string | null } };
+  | { kind: 'form'; ended: boolean; form: FormProps & { email: string; next: string | null } };
 export type NewPasswordPage =
   | { kind: 'unavailable' }
   | { kind: 'invalid' }
@@ -69,6 +69,7 @@ export async function loadSignInPage(
   if (next) query.set('next', next);
   return {
     kind: 'form',
+    ended: astro.url.searchParams.has(SESSION_ENDED),
     form: {
       csrf: issueCsrfToken(astro.cookies, environment.secret, 'sign-in', environment.secure),
       action: `?${query}`,

@@ -365,7 +365,7 @@ test('resetting a password signs the person out everywhere', async ({
 
   // Their session is gone, but this browser may sign in again.
   await person.goto('/es/cms');
-  await expect(person).toHaveURL('/es/cms/login?next=%2Fes%2Fcms');
+  await expect(person).toHaveURL('/es/cms/login?ended=1&next=%2Fes%2Fcms');
   await signIn(person, email, password, 'es');
   await expect(person.getByRole('alert')).toContainText('no son correctos');
   await submitSignIn(person, email, nextPassword, 'es');
