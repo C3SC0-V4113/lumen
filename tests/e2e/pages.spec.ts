@@ -46,6 +46,8 @@ test.describe('Driftlight', () => {
     await page.goto('/es/driftlight');
     await expect(page.locator('html')).toHaveAttribute('lang', 'es');
     await expect(page.getByRole('heading', { name: 'Hoja de ruta' })).toBeVisible();
+    await expect(page.getByText('Marzo de 2025')).toBeVisible();
+    await expect(page.getByText('Por anunciar')).toBeVisible();
     await expect(page.locator('#wishlist')).toContainText('aún no están disponibles');
   });
 
@@ -164,29 +166,53 @@ test.describe('Press kit', () => {
     }
   });
 
-  test('copies each description and announces it', async ({ page }) => {
+  test('announces copy results in a status region that is already in the server HTML', async ({
+    page,
+    request,
+  }) => {
+    const html = await (await request.get('/press-kit')).text();
+    expect(html).toMatch(
+      /id="copy-status-short"[^>]*role="status"|role="status"[^>]*id="copy-status-short"/
+    );
+    expect(html).toMatch(/id="copy-status-long"/);
     await page.addInitScript(() => {
-      (window as Window & { __copied?: string[] }).__copied = [];
+      (window as Window & { __copied?: string[]; __fail?: boolean }).__copied = [];
       Object.defineProperty(navigator, 'clipboard', {
         configurable: true,
         value: {
           writeText: (text: string) => {
-            (window as Window & { __copied?: string[] }).__copied!.push(text);
+            const state = window as Window & { __copied?: string[]; __fail?: boolean };
+            if (state.__fail) return Promise.reject(new Error('denied'));
+            state.__copied!.push(text);
             return Promise.resolve();
           },
         },
       });
     });
-    await page.goto('/press-kit');
-    await page.getByRole('button', { name: 'Copy short description' }).click();
-    await expect(page.getByText('Copied to the clipboard').first()).toBeVisible();
+    const response = await page.goto('/press-kit');
+    expect(response?.headers()['cache-control']).toBe('no-store');
+    const short = page.getByRole('button', { name: 'Copy short description' });
+    const status = page.locator('#copy-status-short');
+    await short.focus();
+    await page.keyboard.press('Enter');
+    await expect(status).toHaveText('Copied to the clipboard');
+    await page.evaluate(() => {
+      (window as Window & { __fail?: boolean }).__fail = true;
+    });
+    await page.keyboard.press('Enter');
+    await expect(status).toContainText('Could not copy. Select the text and copy it instead.');
+    await expect(short.locator('svg')).toHaveClass(/lucide-copy/);
+    await page.evaluate(() => {
+      (window as Window & { __fail?: boolean }).__fail = false;
+    });
     await page.getByRole('button', { name: 'Copy long description' }).click();
+    await expect(page.locator('#copy-status-long')).toHaveText('Copied to the clipboard');
     const copied = await page.evaluate(() => (window as Window & { __copied?: string[] }).__copied);
     expect(copied?.[0]).toContain('Tend a floating lighthouse');
     expect(copied?.[1]).toContain('bring light back to a dark coast');
   });
 
-  test('reports a copy failure instead of staying silent', async ({ page }) => {
+  test('reports a copy failure in Spanish instead of staying silent', async ({ page }) => {
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'clipboard', {
         configurable: true,
@@ -195,7 +221,22 @@ test.describe('Press kit', () => {
     });
     await page.goto('/es/press-kit');
     await page.getByRole('button', { name: 'Copiar descripción corta' }).click();
-    await expect(page.getByText('No se pudo copiar').first()).toBeVisible();
+    await expect(page.locator('#copy-status-short')).toContainText('No se pudo copiar');
+  });
+
+  test('wraps a very long press address inside 320px', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto('/press-kit');
+    await page.evaluate(() => {
+      const link = document.querySelector('dd a[href^="mailto:"]');
+      if (link)
+        link.textContent =
+          'communications-and-press-international-team@independentgamestudio.example';
+    });
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(overflow).toBe(0);
   });
 });
 
@@ -209,6 +250,7 @@ test.describe('errors', () => {
     await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
     await expect(page.locator('link[rel="alternate"]')).toHaveCount(0);
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+    await expect(page.locator('meta[property^="og:"], meta[name^="twitter:"]')).toHaveCount(0);
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     await expect(page.getByRole('link', { name: 'Return home' })).toHaveClass(/bg-primary/);
     await page.getByRole('link', { name: 'Return home' }).click();
@@ -236,7 +278,8 @@ test.describe('errors', () => {
 test.describe('SEO', () => {
   test('keeps every non-production environment out of search', async ({ request, page }) => {
     const robots = await request.get('/robots.txt');
-    expect(await robots.text()).toBe('User-agent: *\nDisallow: /\n');
+    // Crawling stays allowed so that a crawler can read the noindex; no sitemap is advertised.
+    expect(await robots.text()).toBe('User-agent: *\nAllow: /\n');
     for (const path of ['/', '/team', '/jobs', '/sitemap.xml', '/robots.txt']) {
       const response = await request.get(path);
       expect(response.headers()['x-robots-tag'], path).toBe('noindex, nofollow');
@@ -273,6 +316,7 @@ test.describe('SEO', () => {
     const response = await request.get('/sitemap.xml');
     expect(response.status()).toBe(200);
     expect(response.headers()['content-type']).toContain('application/xml');
+    expect(response.headers()['cache-control']).toBe('no-cache');
     const xml = await response.text();
     for (const path of [
       '/team/kai-moreno',
@@ -291,6 +335,21 @@ test.describe('SEO', () => {
 });
 
 test.describe('navigation', () => {
+  test('marks the current page in the footer navigation', async ({ page }) => {
+    for (const [path, name, label] of [
+      ['/jobs', 'Footer', 'Jobs'],
+      ['/es/team', 'Pie de página', 'Equipo'],
+    ] as const) {
+      await page.goto(path);
+      const footer = page.getByRole('navigation', { name });
+      await expect(footer.getByRole('link', { name: label })).toHaveAttribute(
+        'aria-current',
+        'page'
+      );
+      await expect(footer.locator('[aria-current="page"]')).toHaveCount(1);
+    }
+  });
+
   test('every internal link reachable from Home and Home in Spanish resolves', async ({
     request,
   }) => {

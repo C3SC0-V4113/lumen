@@ -27,7 +27,8 @@ export async function listPublishedTeam(db: Db, locale: Locale) {
     );
   return ordered.flatMap(({ slug }) => {
     const result = members.get(slug);
-    return result ? [{ ...result.data, fallback: result.fallback, stale: result.stale }] : [];
+    // The roster key is the identity of a person; a payload `slug` never changes a URL.
+    return result ? [{ ...result.data, slug, fallback: result.fallback, stale: result.stale }] : [];
   });
 }
 

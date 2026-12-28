@@ -33,6 +33,7 @@ const english = new URL(getLocalizedPath(Astro.url.pathname, 'en'), SITE_URL).to
 const spanish = new URL(getLocalizedPath(Astro.url.pathname, 'es'), SITE_URL).toString();
 const otherLocales = alternates.filter((locale) => locale !== lang);
 const hidden = noindex || SITE_ENV !== 'production';
+const currentPath = getLocalizedPath(Astro.url.pathname, 'en').replace(/(.)\/$/u, '$1');
 const footerLinks = [
   ['/', 'site.footer.home'],
   ['/driftlight', 'site.nav.driftlight'],
@@ -62,13 +63,17 @@ const footerLinks = [
         ))}
       </>
     )}
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Lumen" />
-    <meta property="og:title" content={title} />
-    <meta property="og:description" content={description} />
-    <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content={title} />
-    <meta name="twitter:description" content={description} />
+    {!noindex && (
+      <>
+        <meta property="og:type" content="website" />
+        <meta property="og:site_name" content="Lumen" />
+        <meta property="og:title" content={title} />
+        <meta property="og:description" content={description} />
+        <meta name="twitter:card" content="summary" />
+        <meta name="twitter:title" content={title} />
+        <meta name="twitter:description" content={description} />
+      </>
+    )}
     <script is:inline>
       (() => {
         const surface = document.documentElement.dataset.surface;
@@ -131,6 +136,7 @@ const footerLinks = [
                 <a
                   class="inline-flex min-h-11 items-center transition-colors hover:text-foreground"
                   href={getLocalizedPath(href, lang)}
+                  aria-current={currentPath === href ? 'page' : undefined}
                 >
                   {t(lang, key)}
                 </a>

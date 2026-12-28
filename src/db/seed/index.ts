@@ -183,6 +183,20 @@ export async function seed(db: Db) {
     })
     .onConflictDoNothing()
     .run();
+  // One source for the editable tables and the published snapshots.
+  const milestones = [
+    ['prototype', 'Prototype', 'Prototipo', 'March 2025', 'Marzo de 2025', 'done'],
+    ['vertical-slice', 'Vertical slice', 'Versión vertical', 'July 2026', 'Julio de 2026', 'done'],
+    [
+      'early-access',
+      'Early access',
+      'Acceso anticipado',
+      'Early 2027',
+      'Principios de 2027',
+      'current',
+    ],
+    ['version-1', 'Version 1.0', 'Versión 1.0', 'To be announced', 'Por anunciar', 'upcoming'],
+  ] as const;
   const gameEn = {
     slug: 'driftlight',
     title: 'Driftlight',
@@ -192,12 +206,7 @@ export async function seed(db: Db) {
     releaseLabel: 'Early access in early 2027',
     platformsLabel: 'PC, consoles to be announced',
     coverMediaId: null,
-    roadmap: [
-      { title: 'Prototype', dateLabel: 'March 2025', state: 'done' },
-      { title: 'Vertical slice', dateLabel: 'July 2026', state: 'done' },
-      { title: 'Early access', dateLabel: 'Early 2027', state: 'current' },
-      { title: 'Version 1.0', dateLabel: 'To be announced', state: 'upcoming' },
-    ],
+    roadmap: milestones.map(([, title, , dateLabel, , state]) => ({ title, dateLabel, state })),
   };
   const gameEs = {
     ...gameEn,
@@ -207,17 +216,7 @@ export async function seed(db: Db) {
     description: rich('Cuida un faro flotante y devuelve la luz a una costa oscura.'),
     releaseLabel: 'Acceso anticipado a principios de 2027',
     platformsLabel: 'PC; consolas por anunciar',
-    roadmap: gameEn.roadmap.map((m) => ({
-      ...m,
-      title: (
-        {
-          Prototype: 'Prototipo',
-          'Vertical slice': 'Versión vertical',
-          'Early access': 'Acceso anticipado',
-          'Version 1.0': 'Versión 1.0',
-        } as Record<string, string>
-      )[m.title],
-    })),
+    roadmap: milestones.map(([, , title, , dateLabel, state]) => ({ title, dateLabel, state })),
   };
   await Promise.all(
     locales.map(async (locale) => {
@@ -238,19 +237,6 @@ export async function seed(db: Db) {
       await publish(db, 'game', 'driftlight', locale, 1, locale === 'es' ? 1 : null, value);
     })
   );
-  const milestones = [
-    ['prototype', 'Prototype', 'Prototipo', 'March 2025', 'Marzo de 2025', 'done'],
-    ['vertical-slice', 'Vertical slice', 'Versión vertical', 'July 2026', 'Julio de 2026', 'done'],
-    [
-      'early-access',
-      'Early access',
-      'Acceso anticipado',
-      'Early 2027',
-      'Principios de 2027',
-      'current',
-    ],
-    ['version-1', 'Version 1.0', 'Versión 1.0', 'To be announced', 'Por anunciar', 'upcoming'],
-  ] as const;
   await Promise.all(
     milestones.map(async ([id, titleEn, titleEs, dateEn, dateEs, state], sortOrder) => {
       await db

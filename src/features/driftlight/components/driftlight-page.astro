@@ -69,15 +69,13 @@ const stateVariants = { done: 'outline', current: 'default', upcoming: 'outline'
   {features && (
     <section class="px-5 py-12 md:px-8" aria-labelledby="game-features">
       <div class="mx-auto flex max-w-7xl flex-col gap-6">
-        {features.heading && (
-          <h2
-            id="game-features"
-            class="font-heading text-3xl md:text-4xl"
-            lang={contentLang(lang, features.fallback)}
-          >
-            {features.heading}
-          </h2>
-        )}
+        <h2
+          id="game-features"
+          class="font-heading text-3xl md:text-4xl"
+          lang={features.headingIsContent ? contentLang(lang, features.fallback) : undefined}
+        >
+          {features.heading}
+        </h2>
         <ul
           role="list"
           class="grid gap-5 md:grid-cols-3"

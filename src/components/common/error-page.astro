@@ -10,8 +10,9 @@ interface Props {
   description: string;
   actionLabel?: string;
   actionHref?: string;
+  actionHreflang?: Locale;
 }
-const { lang, title, description, actionLabel, actionHref } = Astro.props;
+const { lang, title, description, actionLabel, actionHref, actionHreflang } = Astro.props;
 ---
 
 <Site lang={lang} title={title} description={description} noindex>
@@ -21,6 +22,7 @@ const { lang, title, description, actionLabel, actionHref } = Astro.props;
       <a
         class={buttonVariants({ variant: 'default', size: 'touch' })}
         href={actionHref ?? getLocalizedPath('/', lang)}
+        hreflang={actionHreflang}
       >
         {actionLabel ?? t(lang, 'error.home')}
       </a>

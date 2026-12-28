@@ -7,9 +7,10 @@ import PressKitPage from '../features/press-kit/components/press-kit-page.astro'
 import { loadPressKit } from '../features/press-kit/server/views';
 import { t } from '../i18n';
 
-const view = await loadPressKit(getDb(env.DB), 'en');
+const db = getDb(env.DB);
+const view = await loadPressKit(db, 'en');
+Astro.response.headers.set('Cache-Control', 'no-store');
 if (!view) Astro.response.status = 404;
-else if (view.embargoed) Astro.response.headers.set('Cache-Control', 'no-store');
 ---
 
 {view ? (

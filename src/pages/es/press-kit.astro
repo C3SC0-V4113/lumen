@@ -2,18 +2,23 @@
 import { env } from 'cloudflare:workers';
 
 import ErrorPage from '../../components/common/error-page.astro';
+import LocaleUnavailable from '../../components/common/locale-unavailable.astro';
 import { getDb } from '../../db';
 import PressKitPage from '../../features/press-kit/components/press-kit-page.astro';
 import { loadPressKit } from '../../features/press-kit/server/views';
 import { t } from '../../i18n';
 
-const view = await loadPressKit(getDb(env.DB), 'es');
-if (!view) Astro.response.status = 404;
-else if (view.embargoed) Astro.response.headers.set('Cache-Control', 'no-store');
+const db = getDb(env.DB);
+const view = await loadPressKit(db, 'es');
+const englishOnly = !view && (await loadPressKit(db, 'en')) !== null;
+Astro.response.headers.set('Cache-Control', 'no-store');
+if (!view && !englishOnly) Astro.response.status = 404;
 ---
 
 {view ? (
   <PressKitPage lang="es" view={view} />
+) : englishOnly ? (
+  <LocaleUnavailable lang="es" englishPath="/press-kit" />
 ) : (
   <ErrorPage lang="es" title={t('es', 'error.404.title')} description={t('es', 'error.404.body')} />
 )}

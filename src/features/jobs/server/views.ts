@@ -57,6 +57,7 @@ export async function loadJob(db: Db, lang: Locale, rawSlug: unknown, now: Date 
   if (!text) return null;
   const job = {
     ...text.data,
+    slug,
     status: source.data.status,
     discipline: source.data.discipline,
     closesAt: source.data.closesAt,

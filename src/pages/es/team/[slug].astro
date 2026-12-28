@@ -1,18 +1,25 @@
 ---
 import { env } from 'cloudflare:workers';
 
+import LocaleUnavailable from '../../../components/common/locale-unavailable.astro';
 import { getDb } from '../../../db';
 import PersonNotFound from '../../../features/team/components/person-not-found.astro';
 import PersonProfile from '../../../features/team/components/person-profile.astro';
+import { isMemberPublic } from '../../../features/team/server/queries';
 import { loadPerson, loadPersonLocales } from '../../../features/team/server/views';
 
-const view = await loadPerson(getDb(env.DB), 'es', Astro.params.slug);
+const db = getDb(env.DB);
+const view = await loadPerson(db, 'es', Astro.params.slug);
+// Public in English but hidden in Spanish: a detail page keeps the 404 and explains why.
+const englishOnly = !view && (await isMemberPublic(db, String(Astro.params.slug), 'en'));
 if (!view) Astro.response.status = 404;
-const alternates = view ? await loadPersonLocales(getDb(env.DB), 'es', Astro.params.slug) : [];
+const alternates = view ? await loadPersonLocales(db, 'es', Astro.params.slug) : [];
 ---
 
 {view ? (
   <PersonProfile lang="es" view={view} alternates={alternates} />
+) : englishOnly ? (
+  <LocaleUnavailable lang="es" englishPath={`/team/${Astro.params.slug}`} />
 ) : (
   <PersonNotFound lang="es" />
 )}

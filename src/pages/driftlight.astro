@@ -7,7 +7,9 @@ import DriftlightPage from '../features/driftlight/components/driftlight-page.as
 import { loadDriftlight } from '../features/driftlight/server/views';
 import { t } from '../i18n';
 
-const view = await loadDriftlight(getDb(env.DB), 'en');
+const db = getDb(env.DB);
+const view = await loadDriftlight(db, 'en');
+
 if (!view) Astro.response.status = 404;
 ---
 

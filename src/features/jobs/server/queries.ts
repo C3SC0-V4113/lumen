@@ -9,7 +9,10 @@ import type { Db } from '../../../db';
  */
 export async function listSourceOpenJobs(db: Db) {
   const jobs = await readLocalizedMany(db, 'job', 'en', jobSchema);
-  return [...jobs.values()].filter((job) => job.data.status === 'open').map((job) => job.data);
+  // The snapshot key is the identity; a payload `slug` is text and never decides a URL.
+  return [...jobs.entries()]
+    .filter(([, job]) => job.data.status === 'open')
+    .map(([id, job]) => ({ ...job.data, slug: id }));
 }
 
 /**
@@ -28,7 +31,7 @@ export async function listPublishedJobs(db: Db, locale: Locale, options: { statu
     .flatMap(([id, job]) => {
       const status = statusOf(id, job.data.status);
       return status && (!options.status || status === options.status)
-        ? [{ ...job.data, status, fallback: job.fallback, stale: job.stale }]
+        ? [{ ...job.data, slug: id, status, fallback: job.fallback, stale: job.stale }]
         : [];
     })
     .sort((left, right) => {
