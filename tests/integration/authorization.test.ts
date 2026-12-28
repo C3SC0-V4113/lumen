@@ -70,14 +70,28 @@ beforeAll(async () => {
 
 afterAll(() => dispose());
 
-/** Runs a protected action as a role, or as nobody. */
-async function run(action: unknown, role: UserRole | null, input: unknown = {}) {
-  vi.mocked(getCurrentSession).mockResolvedValue(
-    role && {
-      user: { id: role, name: role, email: '', role, teamMemberId: 'mine' },
-      actor: actors[role],
-    }
-  );
+/** Runs a protected action as a role, or as nobody. `meanwhile` happens after the first check. */
+async function run(
+  action: unknown,
+  role: UserRole | null,
+  input: unknown = {},
+  meanwhile?: () => Promise<void>
+) {
+  const as = (current: UserRole) => ({
+    user: { id: current, name: current, email: '', role: current, teamMemberId: 'mine' },
+    actor: actors[role ?? current],
+  });
+  vi.mocked(getCurrentSession).mockReset();
+  if (role && meanwhile) {
+    vi.mocked(getCurrentSession).mockImplementationOnce(async () => {
+      await meanwhile();
+      return as(role);
+    });
+    const now = async () => (await db.select().from(user).where(eq(user.id, role)).get())!;
+    vi.mocked(getCurrentSession).mockImplementation(async () => as((await now()).role));
+  } else {
+    vi.mocked(getCurrentSession).mockResolvedValue(role && as(role));
+  }
   const context = {
     request: new Request(`${origin}/_actions/x`, { method: 'POST', headers: { origin } }),
     url: new URL(`${origin}/_actions/x`),
@@ -91,18 +105,21 @@ async function run(action: unknown, role: UserRole | null, input: unknown = {}) 
   );
 }
 
-function leaves(tree: object, path: string[] = []): [string, object][] {
+function leaves(tree: object, path: string[] = []): [string[], object][] {
   return Object.entries(tree).flatMap(([key, value]: [string, object]) =>
     typeof value === 'function'
-      ? [[[...path, key].join('.'), value] as [string, object]]
+      ? [[[...path, key], value] as [string[], object]]
       : leaves(value, [...path, key])
   );
 }
 
+/** Step by step, because a key with a dot in it would look like a public action once joined. */
+const isPublic = (path: string[]) =>
+  [...publicActions].some((name) => JSON.stringify(name.split('.')) === JSON.stringify(path));
 const unprotected = (tree: object) =>
   leaves(tree)
-    .filter(([name, action]) => !publicActions.has(name) && !permissionOf(action))
-    .map(([name]) => name);
+    .filter(([path, action]) => !isPublic(path) && !permissionOf(action))
+    .map(([path]) => path);
 
 describe('every CMS action checks a permission', () => {
   const actions = leaves(server);
@@ -111,8 +128,8 @@ describe('every CMS action checks a permission', () => {
   it('finds the actions, and a public one is never also protected', () => {
     expect(actions.length).toBeGreaterThanOrEqual(6);
     expect(guarded.length).toBeGreaterThanOrEqual(2);
-    expect(guarded.filter(([name]) => publicActions.has(name))).toEqual([]);
-    expect([...publicActions].filter((name) => !actions.some(([key]) => key === name))).toEqual([]);
+    expect(guarded.filter(([path]) => isPublic(path))).toEqual([]);
+    expect(actions.filter(([path]) => isPublic(path))).toHaveLength(publicActions.size);
   });
 
   it('has none without a check', () => {
@@ -121,7 +138,8 @@ describe('every CMS action checks a permission', () => {
 
   it('would notice one', () => {
     const forgotten = defineAction({ handler: () => 'done' });
-    expect(unprotected({ ...server, team: { remove: forgotten } })).toEqual(['team.remove']);
+    expect(unprotected({ ...server, team: { remove: forgotten } })).toEqual([['team', 'remove']]);
+    expect(unprotected({ ...server, 'auth.signIn': forgotten })).toEqual([['auth.signIn']]);
   });
 
   it('runs the handler only for the roles of the permission, for every permission', async () => {
@@ -168,6 +186,31 @@ describe('every CMS action checks a permission', () => {
 
     const { data } = await run(server.auth.createInvitation, 'admin', inputs.createInvitation);
     expect(data).toMatchObject({ url: expect.stringContaining('/cms/invite?token=') as string });
+  });
+
+  it('writes nothing when the actor loses the role after the first check', async () => {
+    const admin = eq(user.id, 'admin');
+    const written = async () =>
+      Promise.all([invitation, passwordReset, auditLog].map((table) => db.$count(table)));
+    const before = await written();
+    try {
+      for (const [action, input] of [
+        [server.auth.createInvitation, { email: 'late@example.com', name: 'Late', role: 'editor' }],
+        [server.auth.createPasswordReset, { userId: 'editor' }],
+      ] as const) {
+        await db.update(user).set({ role: 'admin' }).where(admin);
+        // The first check still sees an admin; by the time of the batch the role is gone.
+        const afterwards = async () => {
+          await db.update(user).set({ role: 'editor' }).where(admin);
+        };
+        expect((await run(action, 'admin', input, afterwards)).error?.code).toBe('FORBIDDEN');
+        expect(await written()).toEqual(before);
+      }
+    } finally {
+      await db.update(user).set({ role: 'admin' }).where(admin);
+    }
+    const { data } = await run(server.auth.createPasswordReset, 'admin', { userId: 'editor' });
+    expect(data).toMatchObject({ url: expect.stringContaining('/cms/reset?token=') as string });
   });
 
   it('reports a target that is not eligible as such, not as a lack of permission', async () => {

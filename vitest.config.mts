@@ -13,6 +13,7 @@ export default defineConfig({
     alias: {
       'astro:actions': stub('astro-actions'),
       'astro:env/server': stub('astro-env'),
+      'astro:middleware': stub('astro-middleware'),
       'cloudflare:workers': stub('cloudflare-workers'),
     },
   },

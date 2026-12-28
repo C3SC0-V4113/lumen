@@ -1,6 +1,15 @@
 import { randomInt } from 'node:crypto';
 
-import { expect, test, type APIResponse, type BrowserContext, type Page } from '@playwright/test';
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type APIResponse,
+  type BrowserContext,
+  type Page,
+} from '@playwright/test';
+
+import { cspViolations, listenForCspViolations } from './setup/csp';
 
 const origin = 'http://127.0.0.1:4174';
 const password = process.env.E2E_PASSWORD ?? '';
@@ -30,6 +39,9 @@ async function signIn(page: Page, name: string) {
 /** What the browser is left with when the session cookie reaches its end. */
 const endSession = (context: BrowserContext) => context.clearCookies({ name: 'lumen.session' });
 
+/** Safari reaches buttons with Option+Tab unless the person changes a setting. */
+const tabKeys = { chromium: 'Tab', firefox: 'Tab', webkit: 'Alt+Tab' };
+
 const ready = (page: Page) => expect(page.locator('astro-island[ssr]')).toHaveCount(0);
 
 async function everything(response: APIResponse) {
@@ -38,36 +50,81 @@ async function everything(response: APIResponse) {
   return { status: response.status(), headers, body: await response.text() };
 }
 
-test('a refused CMS address answers exactly like one that does not exist', async ({ request }) => {
-  // The second address has the same length and shape, and nothing behind it.
-  const pairs = [
-    ['/cms', '/xms'],
-    ['/cms/', '/xms/'],
-    ['/CMS', '/XMS'],
-    ['/%63ms', '/%78ms'],
-    ['/%2563ms', '/%2578ms'],
-    ['/cms/team', '/xms/team'],
-    ['/cms?tab=1', '/xms?tab=1'],
-    ['/cms/login/x', '/xms/login/x'],
-    ['/es/cms', '/es/xms'],
-    ['/es/cms/', '/es/xms/'],
-    ['/es/cms/team', '/es/xms/team'],
-    ['/api/cms', '/apx/cms'],
-  ];
-  const sameAddress = (text: string) => text.replace(/xms|%(?:25)?78ms|apx/gi, 'X');
-  const hidden = (text: string) => text.replace(/cms|%(?:25)?63ms|api/gi, 'X');
-  for (const method of ['GET', 'HEAD', 'POST', 'DELETE']) {
-    for (const [refused, unknown] of pairs) {
-      const options = { method, headers: { origin } };
-      const actual = await everything(await request.fetch(refused, options));
-      const expected = await everything(await request.fetch(unknown, options));
-      expect(actual.status, `${method} ${refused}`).toBe(404);
-      expect(actual.headers, `${method} ${refused}`).toEqual(expected.headers);
-      expect(hidden(actual.body), refused).toBe(hidden(sameAddress(expected.body)));
-      expect(actual.headers['cache-control']).toBe('no-store');
-      expect(actual.headers['x-robots-tag']).toBe('noindex, nofollow');
+/** The second address has the same length and shape, and nothing behind it. */
+const refusedPairs = [
+  ['/cms', '/xms'],
+  ['/cms/', '/xms/'],
+  ['/CMS', '/XMS'],
+  ['/%63ms', '/%78ms'],
+  ['/%2563ms', '/%2578ms'],
+  ['/cms/team', '/xms/team'],
+  ['/cms?tab=1', '/xms?tab=1'],
+  ['/cms/login/x', '/xms/login/x'],
+  ['/es/cms', '/es/xms'],
+  ['/es/cms/', '/es/xms/'],
+  ['/es/cms/team', '/es/xms/team'],
+  ['/api/cms', '/apx/cms'],
+  ['/es/api/cms', '/es/apx/cms'],
+];
+
+/** Asks for every pair. Returns both answers, without the address, to compare them whole. */
+async function askBoth(
+  request: APIRequestContext,
+  methods: string[],
+  pairs: string[][] = refusedPairs
+) {
+  const withoutAddress = (text: string) =>
+    text.replace(/[cx]ms|%(?:25)?(?:63|78)ms|api|apx/gi, 'X');
+  const ask = async (method: string, path: string) => {
+    const answer = await everything(await request.fetch(path, { method, headers: { origin } }));
+    return { method, path: withoutAddress(path), ...answer, body: withoutAddress(answer.body) };
+  };
+  const refused = [];
+  const unknown = [];
+  for (const method of methods)
+    for (const [first, second] of pairs) {
+      refused.push(await ask(method, first));
+      unknown.push(await ask(method, second));
     }
-  }
+  // Anything but a 404 that is not stored, not indexed and sets no cookie.
+  const exposed = refused.filter(
+    ({ status, headers }) =>
+      status !== 404 ||
+      headers['cache-control'] !== 'no-store' ||
+      headers['x-robots-tag'] !== 'noindex, nofollow' ||
+      'set-cookie' in headers
+  );
+  return { refused, unknown, exposed };
+}
+
+test('a refused CMS address answers exactly like one that does not exist', async ({ request }) => {
+  const strangers = await askBoth(request, ['GET', 'HEAD', 'POST', 'DELETE']);
+  expect(strangers.refused).toEqual(strangers.unknown);
+  expect(strangers.exposed).toEqual([]);
+});
+
+test('so does an ended session, to anybody who signed out or asks for an API route', async ({
+  page,
+  context,
+}) => {
+  await signIn(page, 'editor');
+  const cookies = await context.cookies();
+  await endSession(context);
+  // This browser may learn that the CMS exists, but its pages are the only thing it is told about.
+  const returning = await askBoth(page.request, ['GET'], [['/api/cms', '/apx/cms']]);
+  expect(returning.refused).toEqual(returning.unknown);
+  expect(returning.exposed).toEqual([]);
+
+  // The same session cookie after signing out names a session that no longer exists.
+  await context.addCookies(cookies);
+  await page.goto('/cms');
+  await page.getByRole('button', { name: 'Account: E2E editor' }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL('/cms/login');
+  await context.addCookies(cookies.filter(({ name }) => name !== 'lumen.returning'));
+  const ended = await askBoth(page.request, ['GET', 'POST']);
+  expect(ended.refused).toEqual(ended.unknown);
+  expect(ended.exposed).toEqual([]);
 });
 
 test('a refused action answers exactly like one that does not exist', async ({ request }) => {
@@ -96,6 +153,8 @@ for (const role of ['admin', 'editor', 'translator', 'contributor'] as const) {
     translator: content,
     contributor: ['My profile'],
   }[role];
+  const subtitle =
+    role === 'contributor' ? 'Where your own profile stands.' : /^What is on the site/;
 
   test(`${role} gets in and sees only their sections`, async ({ page }) => {
     await signIn(page, role);
@@ -108,6 +167,7 @@ for (const role of ['admin', 'editor', 'translator', 'contributor'] as const) {
     for (const path of ['/CMS', '/cms/team', '/cms/nothing', '/api/cms'])
       expect((await page.request.get(path)).status(), path).toBe(404);
 
+    await expect(page.locator('h1 + p')).toHaveText(subtitle);
     const menu = page.getByRole('navigation', { name: 'Content', exact: true });
     await expect(menu.getByRole('link')).toHaveText(['Overview']);
     await expect(menu.getByRole('link')).toHaveAttribute('aria-current', 'page');
@@ -140,6 +200,10 @@ test('someone deactivated while signed in is a stranger on the next request', as
   await admin.close();
 
   expect((await page.goto('/cms'))?.status()).toBe(404);
+  // Its browser still has the session cookie and the returning one.
+  const deactivated = await askBoth(page.request, ['GET', 'POST']);
+  expect(deactivated.refused).toEqual(deactivated.unknown);
+  expect(deactivated.exposed).toEqual([]);
   const action = await page.request.post('/_actions/auth.createInvitation', {
     headers: { origin },
     data: {},
@@ -154,9 +218,9 @@ for (const javaScriptEnabled of [true, false]) {
     test('leads back to the same page after signing in', async ({ page, context }) => {
       await signIn(page, 'editor');
       await endSession(context);
-      await page.goto('/es/cms?from=mail&n=2');
+      await page.goto('/es/cms/?from=mail&n=2');
       await expect(page).toHaveURL(
-        `/es/cms/login?next=${encodeURIComponent('/es/cms?from=mail&n=2')}`
+        `/es/cms/login?ended=1&next=${encodeURIComponent('/es/cms?from=mail&n=2')}`
       );
       await expect(page.getByRole('status')).toContainText('Tu sesión terminó');
 
@@ -167,6 +231,21 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByRole('alert')).toContainText('no son correctos');
       await submit(page, 'editor', 'es');
       await expect(page).toHaveURL('/es/cms?from=mail&n=2');
+    });
+
+    test('is explained even when there is no page to return to, and only then', async ({
+      page,
+      context,
+    }) => {
+      await page.goto('/cms/login?next=%2Fcms');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await expect(page.getByRole('status')).toHaveCount(0);
+      await submit(page, 'editor');
+      await expect(page).toHaveURL('/cms');
+      await endSession(context);
+      await page.goto('/cms/a%2Fb');
+      await expect(page).toHaveURL('/cms/login?ended=1');
+      await expect(page.getByRole('status')).toHaveText('Your session ended');
     });
 
     test('never leads to another site', async ({ page }) => {
@@ -227,6 +306,8 @@ test('a collapsed sidebar arrives collapsed', async ({ page }) => {
   await expect(sidebar).toHaveAttribute('data-state', 'expanded');
   await page.getByRole('button', { name: 'Collapse sidebar' }).click();
   await expect(sidebar).toHaveAttribute('data-state', 'collapsed');
+  // Only what can be used is left: an icon alone cannot say that it is unavailable.
+  await expect(sidebar.getByRole('listitem')).toHaveCount(1);
 
   // The server already renders it that way, so nothing moves when the script loads.
   expect(await (await page.request.get('/cms')).text()).toContain('data-state="collapsed"');
@@ -239,28 +320,128 @@ test('a collapsed sidebar arrives collapsed', async ({ page }) => {
   await expect(page.locator('[data-slot=tooltip-content]')).toHaveText('Overview');
   await page.getByRole('button', { name: 'Expand sidebar' }).click();
   await expect(sidebar).toHaveAttribute('data-state', 'expanded');
+  await expect(sidebar.getByRole('button', { name: /not available yet$/ })).toHaveCount(6);
 });
 
-test('the mobile menu works with the keyboard and returns the focus', async ({ page }) => {
+test('the mobile menu takes the focus and gives it back', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await signIn(page, 'admin');
   await page.goto('/es/cms');
   await ready(page);
   const trigger = page.getByRole('button', { name: 'Abrir menú' });
-  await trigger.focus();
-  await page.keyboard.press('Enter');
   const menu = page.getByRole('dialog', { name: 'Menú del estudio' });
-  await expect(menu).toBeVisible();
+  const open = {
+    keyboard: async () => {
+      await trigger.focus();
+      await page.keyboard.press('Enter');
+    },
+    pointer: () => trigger.click(),
+  };
+  const close = {
+    escape: () => page.keyboard.press('Escape'),
+    button: () => menu.getByRole('button', { name: 'Cerrar menú' }).click(),
+  };
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  for (const opening of [open.keyboard, open.pointer])
+    for (const closing of [close.escape, close.button]) {
+      // Somewhere else, so only opening the menu can have moved it to the button.
+      await page.locator('#main-content').focus();
+      await opening();
+      await expect(menu).toBeVisible();
+      await expect(page.locator('[data-slot=sidebar-trigger]')).toHaveAttribute(
+        'aria-expanded',
+        'true'
+      );
+      await expect(menu.locator(':focus')).toHaveCount(1);
+      await closing();
+      await expect(menu).toBeHidden();
+      await expect(trigger).toBeFocused();
+      await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    }
+  await open.keyboard();
   await expect(menu.getByRole('link', { name: 'Resumen' })).toHaveAttribute('aria-current', 'page');
   await expect(menu.getByRole('button', { name: /Tema/ })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(menu).toBeHidden();
-  await expect(trigger).toBeFocused();
-
-  await page.keyboard.press('Enter');
-  await menu.getByRole('button', { name: 'Cerrar menú' }).click();
-  await expect(menu).toBeHidden();
+  await expect(menu.getByRole('button', { name: /todavía no disponible$/ })).toHaveCount(8);
 });
+
+test.describe('without script', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('a narrow screen has the menu, the language and signing out', async ({
+    page,
+    browserName,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await signIn(page, 'admin');
+    await page.goto('/cms/');
+    const menu = page.getByRole('navigation', { name: 'Studio menu' });
+    await expect(menu.getByRole('link')).toHaveText(['Overview', 'Español']);
+    await expect(menu.getByRole('link', { name: 'Overview' })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+    // Nothing is offered that needs script.
+    await expect(page.getByRole('button')).toHaveText(['Sign out']);
+    await expect(page.getByRole('combobox')).toHaveCount(0);
+
+    for (const name of ['Skip to content', 'Sign out', 'Overview', 'Español']) {
+      await page.keyboard.press(tabKeys[browserName]);
+      await expect(page.locator(':focus')).toHaveText(name);
+    }
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/es\/cms\/?$/);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(overflow).toBe(0);
+    await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+    await expect(page).toHaveURL('/es/cms/login');
+  });
+
+  test('a wide screen keeps its sidebar and adds the language', async ({ page }) => {
+    await signIn(page, 'editor');
+    const menu = (name: string) => page.getByRole('navigation', { name, exact: true });
+    await expect(menu('Content').getByRole('link')).toHaveText(['Overview']);
+    await expect(menu('Studio menu').getByRole('link')).toHaveText(['Español']);
+    await expect(page.getByRole('combobox')).toHaveCount(0);
+  });
+});
+
+/** The parts of the sidebar that would change their size or place gradually. */
+const movingParts = (page: Page) =>
+  page.locator('[data-slot^=sidebar]').evaluateAll((elements) =>
+    elements
+      .filter((element) => {
+        const { transitionProperty, transitionDuration } = getComputedStyle(element);
+        const moves = /all|width|height|margin|padding|left|transform|translate/;
+        return moves.test(transitionProperty) && /[1-9]/.test(transitionDuration);
+      })
+      .map((element) => element.getAttribute('data-slot'))
+  );
+
+for (const { reducedMotion, wide, narrow } of [
+  { reducedMotion: 'reduce', wide: [], narrow: [] },
+  {
+    // The registry's own transitions, so the case above cannot pass by finding nothing.
+    reducedMotion: 'no-preference',
+    wide: ['sidebar-container', 'sidebar-gap', 'sidebar-group-label', 'sidebar-menu-button'],
+    narrow: ['sidebar', 'sidebar-group-label', 'sidebar-menu-button'],
+  },
+] as const) {
+  test(`the sidebar and its sheet respect the motion preference ${reducedMotion}`, async ({
+    page,
+  }) => {
+    const parts = async () => [...new Set(await movingParts(page))].toSorted();
+    await page.emulateMedia({ reducedMotion });
+    await signIn(page, 'admin');
+    await ready(page);
+    expect(await parts()).toEqual(wide);
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    expect(await parts()).toEqual(narrow);
+  });
+}
 
 test('language and theme are kept, and the skip link reaches the content', async ({
   page,
@@ -277,7 +458,7 @@ test('language and theme are kept, and the skip link reaches the content', async
   await expect(page.locator('html')).toHaveClass(/dark/);
   await expect(page.getByRole('heading', { level: 1, name: 'Resumen' })).toBeVisible();
 
-  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+  await page.keyboard.press(tabKeys[browserName]);
   const skip = page.getByRole('link', { name: 'Saltar al contenido' });
   await expect(skip).toBeFocused();
   await page.keyboard.press('Enter');
@@ -289,6 +470,7 @@ test('the shell breaks no content security rule and fits a 320px screen', async 
   page.on('console', (message) => {
     if (/content security policy|hydrat/i.test(message.text())) violations.push(message.text());
   });
+  await listenForCspViolations(page);
   await signIn(page, 'admin');
   await page.setViewportSize({ width: 320, height: 700 });
   for (const path of ['/cms', '/es/cms']) {
@@ -298,8 +480,18 @@ test('the shell breaks no content security rule and fits a 320px screen', async 
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth
     );
     expect(overflow, path).toBe(0);
+    expect(await cspViolations(page), path).toEqual([]);
   }
+  await page.getByRole('button', { name: 'Abrir menú' }).click();
+  const menu = page.getByRole('dialog', { name: 'Menú del estudio' });
+  await menu.getByRole('combobox', { name: /Idioma/ }).click();
+  await expect(page.getByRole('listbox')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('listbox')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
   await page.getByRole('button', { name: /^Cuenta/ }).click();
   await expect(page.getByRole('menuitem', { name: 'Cerrar sesión' })).toBeInViewport();
+  expect(await cspViolations(page)).toEqual([]);
   expect(violations).toEqual([]);
 });
