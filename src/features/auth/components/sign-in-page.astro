@@ -1,0 +1,26 @@
+---
+import { t, type Locale } from '@/i18n';
+
+import AuthPage from './auth-page.astro';
+import { SignInForm } from './sign-in-form';
+
+import type { SignInPage } from '../server/pages';
+
+interface Props {
+  lang: Locale;
+  page: SignInPage;
+}
+
+const { lang, page } = Astro.props;
+---
+
+{page.kind === 'unavailable' ? (
+  <AuthPage lang={lang} title="auth.unavailable.title" description="auth.unavailable.description" />
+) : (
+  <AuthPage lang={lang} title="auth.signIn.title" description="auth.signIn.description">
+    <SignInForm client:load lang={lang} {...page.form} />
+    <p slot="footer" class="text-center text-sm text-muted-foreground">
+      {t(lang, 'auth.signIn.help')}
+    </p>
+  </AuthPage>
+)}
