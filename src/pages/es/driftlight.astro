@@ -1,0 +1,18 @@
+---
+import { env } from 'cloudflare:workers';
+
+import ErrorPage from '../../components/common/error-page.astro';
+import { getDb } from '../../db';
+import DriftlightPage from '../../features/driftlight/components/driftlight-page.astro';
+import { loadDriftlight } from '../../features/driftlight/server/views';
+import { t } from '../../i18n';
+
+const view = await loadDriftlight(getDb(env.DB), 'es');
+if (!view) Astro.response.status = 404;
+---
+
+{view ? (
+  <DriftlightPage lang="es" view={view} />
+) : (
+  <ErrorPage lang="es" title={t('es', 'error.404.title')} description={t('es', 'error.404.body')} />
+)}
