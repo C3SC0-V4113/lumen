@@ -20,8 +20,10 @@ embargo each need a rule that is enforced on the server.
   the team size from the published team list. Logos, screenshots and the zip are left out until media
   serving and the build job exist (ADR 0007, phase 13); no dead download is shown.
 - Only `SITE_ENV=production` is indexable. Other environments send `X-Robots-Tag` (middleware) and a
-  robots meta tag, and `robots.txt` disallows everything. Production `robots.txt` disallows `/cms` and
-  points to `sitemap.xml`.
+  robots meta tag, and `robots.txt` disallows everything. Production `robots.txt` allows everything and points to
+  `sitemap.xml`. It does not name `/cms`: the CMS answers 404 without a session, so listing it would
+  reveal it, and CMS responses send `X-Robots-Tag: noindex`, which a crawler can only see if it may
+  fetch them.
 - `sitemap.xml` is built from published snapshots only. Each URL lists alternates only for the
   languages that serve it. All XML values are escaped.
 - 404 and 500 pages use the public layout, set their status in the page, emit no canonical or

@@ -46,5 +46,5 @@ export function buildSitemap(entries: readonly SitemapEntry[], siteUrl: string):
 /** Only production is indexable. Staging and local are public URLs that must stay out of search. */
 export function buildRobotsTxt(siteEnv: string, siteUrl: string): string {
   if (siteEnv !== 'production') return 'User-agent: *\nDisallow: /\n';
-  return `User-agent: *\nDisallow: /cms\n\nSitemap: ${new URL('/sitemap.xml', siteUrl).toString()}\n`;
+  return `User-agent: *\nAllow: /\n\nSitemap: ${new URL('/sitemap.xml', siteUrl).toString()}\n`;
 }
