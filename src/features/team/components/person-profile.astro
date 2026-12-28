@@ -1,0 +1,232 @@
+---
+import { SITE_URL } from 'astro:env/server';
+import { ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
+
+import { TeamAvatar } from './team-avatar';
+import RichText from '../../../components/common/rich-text.astro';
+import { Badge } from '../../../components/ui/badge';
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '../../../components/ui/breadcrumb';
+import { buttonVariants } from '../../../components/ui/button';
+import { Pagination, PaginationContent, PaginationItem } from '../../../components/ui/pagination';
+import { getLocalizedPath, t, tf, type Locale } from '../../../i18n';
+import Site from '../../../layouts/site.astro';
+import { personJsonLd, richTextToPlainText, truncate } from '../shared/links';
+import { contentLang, disciplineKeys, getFirstName, getInitials } from '../shared/presentation';
+
+import type { PersonView } from '../server/views';
+
+interface Props {
+  lang: Locale;
+  view: PersonView;
+}
+const { lang, view } = Astro.props;
+const { member, previous, next, creditGroups, featured, social, notices } = view;
+const memberLang = contentLang(lang, member.fallback);
+const bio = member.bio && member.bio.content.length > 0 ? member.bio : null;
+const description =
+  truncate(richTextToPlainText(bio), 155) ||
+  tf(lang, 'person.description', { name: member.name, role: member.role });
+const here = new URL(Astro.url.pathname, SITE_URL).toString();
+const jsonLd = personJsonLd({
+  name: member.name,
+  role: member.role,
+  url: here,
+  organizationUrl: new URL(getLocalizedPath('/', lang), SITE_URL).toString(),
+  sameAs: social.map((link) => link.url),
+  description,
+});
+const eyebrow = [t(lang, disciplineKeys[member.discipline]), member.city]
+  .filter(Boolean)
+  .join(' · ');
+---
+
+<Site lang={lang} title={tf(lang, 'person.title', { name: member.name })} description={description}>
+  <script slot="head" type="application/ld+json" set:html={jsonLd} />
+  <div class="px-5 py-8 md:px-8">
+    <div class="mx-auto grid max-w-7xl gap-10 lg:grid-cols-3 lg:gap-16">
+      <div class="lg:col-span-1">
+        <div class="relative mx-auto max-w-48 md:max-w-sm lg:sticky lg:top-8">
+          <TeamAvatar initials={getInitials(member.name)} />
+          {member.badge && (
+            <Badge variant="secondary" className="absolute bottom-3 left-3" lang={memberLang}>
+              {member.badge}
+            </Badge>
+          )}
+        </div>
+      </div>
+
+      <div class="flex min-w-0 flex-col gap-12 lg:col-span-2">
+        <div class="flex flex-col gap-4">
+          <Breadcrumb aria-label={t(lang, 'person.nav')}>
+            <BreadcrumbList>
+              <BreadcrumbItem>
+                <BreadcrumbLink
+                  href={getLocalizedPath('/team', lang)}
+                  className="inline-flex min-h-11 items-center"
+                >
+                  {t(lang, 'person.back')}
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem>
+                <BreadcrumbPage>{member.name}</BreadcrumbPage>
+              </BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb>
+          {notices.fallback && (
+            <p role="status" class="max-w-prose text-sm text-muted-foreground">
+              {t(lang, 'home.fallbackNotice')}
+            </p>
+          )}
+          {notices.stale && (
+            <p role="status" class="max-w-prose text-sm text-muted-foreground">
+              {t(lang, 'home.staleNotice')}
+            </p>
+          )}
+        </div>
+
+        <header class="flex flex-col gap-3">
+          <p class="font-mono text-sm tracking-widest text-primary uppercase">{eyebrow}</p>
+          <h1 class="font-heading text-5xl leading-none break-words md:text-7xl">{member.name}</h1>
+          <p class="text-xl" lang={memberLang}>
+            {member.role}
+          </p>
+        </header>
+
+        {bio && (
+          <section class="flex max-w-prose flex-col gap-4" aria-labelledby="about-title">
+            <h2
+              id="about-title"
+              class="font-mono text-sm tracking-widest text-muted-foreground uppercase"
+            >
+              {t(lang, 'person.about')}
+            </h2>
+            <div class="text-lg leading-relaxed text-muted-foreground" lang={memberLang}>
+              <RichText value={bio} />
+            </div>
+          </section>
+        )}
+
+        {creditGroups.map((group, index) => (
+          <section class="flex flex-col gap-3" aria-labelledby={`credits-${index}`}>
+            <h2
+              id={`credits-${index}`}
+              class="font-mono text-sm tracking-widest text-muted-foreground uppercase"
+            >
+              {t(lang, 'person.creditsIn')}{' '}
+              <span lang={contentLang(lang, group.fallback)}>{group.title}</span>
+            </h2>
+            <ul role="list" class="divide-y divide-border border-y border-border">
+              {group.credits.map((credit) => (
+                <li class="flex flex-wrap justify-between gap-x-6 gap-y-1 py-3" lang={memberLang}>
+                  <span class="font-heading text-xl">{credit.work}</span>
+                  <span class="text-muted-foreground">{credit.credit}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+
+        {featured.length > 0 && (
+          <section class="flex flex-col gap-3" aria-labelledby="featured-title">
+            <h2
+              id="featured-title"
+              class="font-mono text-sm tracking-widest text-muted-foreground uppercase"
+            >
+              {t(lang, 'person.featured')}
+            </h2>
+            <ul role="list" class="divide-y divide-border border-y border-border">
+              {featured.map((link) => (
+                <li>
+                  <a
+                    class="flex min-h-11 flex-wrap items-center justify-between gap-x-6 gap-y-1 py-3 transition-colors hover:text-primary"
+                    href={link.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <span lang={memberLang}>
+                      {link.label}
+                      <ExternalLink aria-hidden="true" className="ml-2 inline size-4" />
+                      <span class="sr-only">{t(lang, 'person.opensInNewTab')}</span>
+                    </span>
+                    <span class="font-mono text-xs tracking-wider text-muted-foreground uppercase">
+                      {t(lang, `person.kind.${link.kind}`)}
+                      {link.year ? ` · ${link.year}` : ''}
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {social.length > 0 && (
+          <section class="flex flex-col gap-3" aria-labelledby="find-title">
+            <h2
+              id="find-title"
+              class="font-mono text-sm tracking-widest text-muted-foreground uppercase"
+            >
+              {tf(lang, 'person.findOn', { name: getFirstName(member.name) })}
+            </h2>
+            <ul role="list" class="flex flex-wrap gap-3">
+              {social.map((link) => (
+                <li>
+                  <a
+                    class={buttonVariants({ variant: 'outline', size: 'touch' })}
+                    href={link.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <span lang={memberLang}>{link.label}</span>
+                    <ExternalLink aria-hidden="true" data-icon="inline-end" />
+                    <span class="sr-only">{t(lang, 'person.opensInNewTab')}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {(previous || next) && (
+          <Pagination aria-label={t(lang, 'person.nav')} className="mx-0 justify-between">
+            <PaginationContent className="w-full justify-between">
+              <PaginationItem>
+                {previous && (
+                  <a
+                    class={buttonVariants({ variant: 'ghost', size: 'touch' })}
+                    rel="prev"
+                    href={getLocalizedPath(`/team/${previous.slug}`, lang)}
+                    aria-label={tf(lang, 'person.previous', { name: previous.name })}
+                  >
+                    <ChevronLeft aria-hidden="true" data-icon="inline-start" />
+                    <span class="hidden sm:inline">{previous.name}</span>
+                  </a>
+                )}
+              </PaginationItem>
+              <PaginationItem>
+                {next && (
+                  <a
+                    class={buttonVariants({ variant: 'ghost', size: 'touch' })}
+                    rel="next"
+                    href={getLocalizedPath(`/team/${next.slug}`, lang)}
+                    aria-label={tf(lang, 'person.next', { name: next.name })}
+                  >
+                    <span class="hidden sm:inline">{next.name}</span>
+                    <ChevronRight aria-hidden="true" data-icon="inline-end" />
+                  </a>
+                )}
+              </PaginationItem>
+            </PaginationContent>
+          </Pagination>
+        )}
+      </div>
+    </div>
+  </div>
+</Site>
