@@ -47,7 +47,13 @@ const ready = (page: Page) => expect(page.locator('astro-island[ssr]')).toHaveCo
 async function everything(response: APIResponse) {
   const headers = { ...response.headers() };
   delete headers.date;
-  return { status: response.status(), headers, body: await response.text() };
+  return {
+    status: response.status(),
+    statusText: response.statusText(),
+    headers,
+    // Astro hashes the props of an island, which it also prints. The site menu gets the address.
+    body: (await response.text()).replace(/(<astro-island uid=")\w+/g, '$1'),
+  };
 }
 
 /** The second address has the same length and shape, and nothing behind it. */
@@ -101,6 +107,21 @@ test('a refused CMS address answers exactly like one that does not exist', async
   const strangers = await askBoth(request, ['GET', 'HEAD', 'POST', 'DELETE']);
   expect(strangers.refused).toEqual(strangers.unknown);
   expect(strangers.exposed).toEqual([]);
+});
+
+test("that answer is the site's 404 page in the language of the address", async ({ request }) => {
+  for (const [path, lang, title, home] of [
+    ['/cms', 'en', 'Page not found', '/'],
+    ['/es/cms', 'es', 'Página no encontrada', '/es'],
+    ['/api/cms', 'en', 'Page not found', '/'],
+    ['/es/api/cms', 'es', 'Página no encontrada', '/es'],
+  ]) {
+    const html = await (await request.get(path)).text();
+    expect(html, path).toContain(`<html lang="${lang}" data-surface="site"`);
+    expect(html, path).toContain(`<title>${title}</title>`);
+    expect(html, path).toMatch(new RegExp(`<a [^>]*href="${home}"`));
+    expect(html, path).not.toMatch(/rel="(?:canonical|alternate)"|href="[^"]*cms/);
+  }
 });
 
 test('so does an ended session, to anybody who signed out or asks for an API route', async ({

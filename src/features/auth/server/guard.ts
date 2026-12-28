@@ -52,5 +52,6 @@ export async function guardRequest(context: APIContext): Promise<Response | null
     }
   }
   refused.add(request);
-  return new Response(null, { status: 404 });
+  // Without the text, HTTP/1.1 would show that this 404 is not the one of an unknown address.
+  return new Response(null, { status: 404, statusText: 'Not Found' });
 }
