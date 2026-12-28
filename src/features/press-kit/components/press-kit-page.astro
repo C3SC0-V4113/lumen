@@ -21,6 +21,7 @@ const { lang, view } = Astro.props;
   title={t(lang, 'presskit.meta.title')}
   description={t(lang, 'presskit.meta.description')}
   noindex={view.embargoed}
+  alternates={view.embargoed ? undefined : view.alternates}
 >
   {view.embargoed ? (
     <section class="px-5 pt-12 pb-16 md:px-8 md:pt-20" aria-labelledby="press-title">

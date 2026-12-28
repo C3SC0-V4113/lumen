@@ -50,6 +50,77 @@ describe('public page views from published snapshots', () => {
       .where(and(eq(publishedSnapshot.entityId, slug), eq(publishedSnapshot.locale, 'en')));
   }
 
+  async function bumpEnglish(db: Awaited<ReturnType<typeof seeded>>, entityId: string) {
+    const english = (
+      await db
+        .select()
+        .from(publishedSnapshot)
+        .where(eq(publishedSnapshot.entityId, entityId))
+        .all()
+    ).find((row) => row.locale === 'en')!;
+    await db
+      .update(publishedSnapshot)
+      .set({ version: english.version + 1 })
+      .where(and(eq(publishedSnapshot.entityId, entityId), eq(publishedSnapshot.locale, 'en')));
+  }
+
+  it('advertises only languages that answer 200, and agrees with the sitemap, under every policy', async () => {
+    const seen: Record<string, unknown> = {};
+    for (const stalePolicy of ['keep', 'hide', 'source'] as const) {
+      const db = await seeded();
+      await db.update(settings).set({ stalePolicy }).where(eq(settings.id, 1));
+      await bumpEnglish(db, 'technical-sound-designer');
+      await bumpEnglish(db, 'driftlight');
+      const entries = await collectSitemapEntries(db, now);
+      const listed = (path: string) => entries.find((entry) => entry.path === path)?.locales;
+      const press = await loadPressKit(db, 'en', now);
+      seen[stalePolicy] = {
+        job: listed('/jobs/technical-sound-designer'),
+        game: listed('/driftlight'),
+        pressSitemap: listed('/press-kit'),
+        pages: {
+          jobEn: (await loadJob(db, 'en', 'technical-sound-designer'))?.alternates,
+          jobEs: (await loadJob(db, 'es', 'technical-sound-designer'))?.alternates ?? null,
+          gameEn: (await loadDriftlight(db, 'en'))?.alternates,
+          gameEs: (await loadDriftlight(db, 'es'))?.alternates ?? null,
+          pressEn: press && !press.embargoed ? press.alternates : null,
+        },
+      };
+      close?.();
+    }
+    const both = ['en', 'es'];
+    expect(seen).toEqual({
+      keep: {
+        job: both,
+        game: both,
+        pressSitemap: both,
+        pages: { jobEn: both, jobEs: both, gameEn: both, gameEs: both, pressEn: both },
+      },
+      hide: {
+        job: ['en'],
+        game: ['en'],
+        pressSitemap: ['en'],
+        pages: { jobEn: ['en'], jobEs: null, gameEn: ['en'], gameEs: null, pressEn: ['en'] },
+      },
+      source: {
+        job: both,
+        game: both,
+        pressSitemap: both,
+        pages: { jobEn: both, jobEs: both, gameEn: both, gameEs: both, pressEn: both },
+      },
+    });
+  });
+
+  it('keeps advertising open roles in Spanish when hide removes their text', async () => {
+    const db = await seeded();
+    await db.update(settings).set({ stalePolicy: 'hide' }).where(eq(settings.id, 1));
+    await bumpEnglish(db, 'technical-sound-designer');
+    const spanish = await loadJobsIndex(db, 'es');
+    expect(spanish.open).toEqual([]);
+    expect(spanish.sourceOpenCount).toBe(1);
+    expect((await loadJobsIndex(db, 'en')).sourceOpenCount).toBe(1);
+  });
+
   it('shows an empty open list when the only open role is closed', async () => {
     const db = await seeded();
     await closeEnglishRole(db, 'technical-sound-designer');

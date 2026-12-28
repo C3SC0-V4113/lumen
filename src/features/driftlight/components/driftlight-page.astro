@@ -24,7 +24,12 @@ const stateKeys = {
 const stateVariants = { done: 'outline', current: 'default', upcoming: 'outline' } as const;
 ---
 
-<Site lang={lang} title={t(lang, 'driftlight.meta.title')} description={game.tagline}>
+<Site
+  lang={lang}
+  title={t(lang, 'driftlight.meta.title')}
+  description={game.tagline}
+  alternates={view.alternates}
+>
   <section class="px-5 pt-12 pb-10 md:px-8 md:pt-20" aria-labelledby="game-title">
     <div class="mx-auto flex max-w-7xl flex-col gap-8">
       <PageHeading id="game-title" eyebrow={t(lang, 'driftlight.eyebrow')} title={game.title}>

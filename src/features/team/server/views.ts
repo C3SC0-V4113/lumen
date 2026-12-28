@@ -1,6 +1,6 @@
-import { listPublishedTeam } from './queries';
+import { isMemberPublic, listPublishedTeam } from './queries';
 import { getPublishedGame } from '../../games/server/queries';
-import { listPublishedJobs } from '../../jobs/server/queries';
+import { listPublishedJobs, listSourceOpenJobs } from '../../jobs/server/queries';
 import { filterTeam, getNeighbors } from '../shared/filter';
 import { safeExternalUrl } from '../shared/links';
 import { parseMemberSlug, parseTeamParams } from '../shared/params';
@@ -15,17 +15,22 @@ export type PersonView = NonNullable<Awaited<ReturnType<typeof loadPerson>>>;
 /** Everything the Team page shows, read from published snapshots only (ADR 0006). */
 export async function loadTeamIndex(db: Db, lang: Locale, search: URLSearchParams) {
   const params = parseTeamParams(search);
-  const [team, openJobs] = await Promise.all([
+  const [team, sourceOpen, readable] = await Promise.all([
     listPublishedTeam(db, lang),
+    listSourceOpenJobs(db),
     listPublishedJobs(db, lang, { status: 'open' }),
   ]);
   const result = filterTeam(team, params);
-  // The role's title and location are shown only when there is exactly one open role.
-  const openRole = openJobs.length === 1 ? (openJobs[0] ?? null) : null;
+  // Availability and the count come from the source jobs. The role's title and location are shown
+  // only for exactly one open role whose text is readable in this language.
+  const openRole =
+    sourceOpen.length === 1
+      ? (readable.find((job) => job.slug === sourceOpen[0]?.slug) ?? null)
+      : null;
   return {
     params,
     ...result,
-    openRoleCount: openJobs.length,
+    openRoleCount: sourceOpen.length,
     openRole,
     notices: getContentNotices([...result.shown, ...(openRole ? [openRole] : [])]),
   };
@@ -58,6 +63,7 @@ export async function loadPerson(db: Db, lang: Locale, rawSlug: unknown) {
       game,
       title: published?.data.title ?? game.charAt(0).toUpperCase() + game.slice(1),
       fallback: published?.fallback ?? false,
+      stale: published?.stale ?? false,
       credits: member.credits.filter((credit) => credit.game === game),
     };
   });
@@ -73,9 +79,16 @@ export async function loadPerson(db: Db, lang: Locale, rawSlug: unknown) {
     creditGroups,
     featured: links.filter((link) => link.kind !== 'social'),
     social: links.filter((link) => link.kind === 'social'),
-    notices: getContentNotices([
-      member,
-      ...creditGroups.map((group) => ({ fallback: group.fallback, stale: false })),
-    ]),
+    notices: getContentNotices([member, ...creditGroups]),
   };
+}
+
+/** The languages in which this person's page is public, so hreflang never points at a 404. */
+export async function loadPersonLocales(db: Db, lang: Locale, rawSlug: unknown) {
+  const slug = parseMemberSlug(rawSlug);
+  const other: Locale = lang === 'en' ? 'es' : 'en';
+  const otherPublic = slug ? await isMemberPublic(db, slug, other) : false;
+  const locales: Locale[] = [lang];
+  if (otherPublic) locales.push(other);
+  return locales.sort();
 }

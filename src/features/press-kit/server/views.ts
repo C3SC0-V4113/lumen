@@ -29,15 +29,18 @@ export async function loadPressKit(db: Db, lang: Locale, now: Date = new Date())
   if (isEmbargoed(until, now)) {
     return { embargoed: true as const, until: until as Date, email: settings.pressEmail };
   }
-  const [game, team] = await Promise.all([
+  const other: Locale = lang === 'en' ? 'es' : 'en';
+  const [game, team, otherGame] = await Promise.all([
     getPublishedGame(db, 'driftlight', lang),
     listPublishedTeam(db, lang),
+    getPublishedGame(db, 'driftlight', other),
   ]);
   if (!game) return null;
   const paragraphs = richTextParagraphs(game.data.description);
   return {
     embargoed: false as const,
     email: settings.pressEmail,
+    alternates: (otherGame ? [lang, other] : [lang]).sort() as Locale[],
     teamSize: team.length,
     release: game.data.releaseLabel,
     platforms: game.data.platformsLabel,

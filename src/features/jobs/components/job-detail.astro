@@ -36,6 +36,7 @@ const status = job.status as keyof typeof jobStatusKeys;
     title: job.title,
     location: job.locationLabel,
   })}
+  alternates={view.alternates}
 >
   <div class="px-5 py-8 md:px-8">
     <div class="mx-auto flex max-w-7xl flex-col gap-10">

@@ -17,11 +17,21 @@ interface Props {
   overlayHeader?: boolean;
   /** Error and not-found pages: no canonical, no alternates, `noindex`. */
   noindex?: boolean;
+  /** Language variants that resolve to a public page. Defaults to both. Ignored with `noindex`. */
+  alternates?: readonly Locale[];
 }
-const { lang, title, description, overlayHeader = false, noindex = false } = Astro.props;
+const {
+  lang,
+  title,
+  description,
+  overlayHeader = false,
+  noindex = false,
+  alternates = ['en', 'es'],
+} = Astro.props;
 const canonical = new URL(Astro.url.pathname, SITE_URL).toString();
 const english = new URL(getLocalizedPath(Astro.url.pathname, 'en'), SITE_URL).toString();
 const spanish = new URL(getLocalizedPath(Astro.url.pathname, 'es'), SITE_URL).toString();
+const otherLocales = alternates.filter((locale) => locale !== lang);
 const hidden = noindex || SITE_ENV !== 'production';
 const footerLinks = [
   ['/', 'site.footer.home'],
@@ -42,12 +52,14 @@ const footerLinks = [
     {!noindex && (
       <>
         <link rel="canonical" href={canonical} />
-        <link rel="alternate" hreflang="en" href={english} />
-        <link rel="alternate" hreflang="es" href={spanish} />
-        <link rel="alternate" hreflang="x-default" href={english} />
+        {alternates.includes('en') && <link rel="alternate" hreflang="en" href={english} />}
+        {alternates.includes('es') && <link rel="alternate" hreflang="es" href={spanish} />}
+        {alternates.includes('en') && <link rel="alternate" hreflang="x-default" href={english} />}
         <meta property="og:url" content={canonical} />
         <meta property="og:locale" content={lang === 'es' ? 'es_ES' : 'en_US'} />
-        <meta property="og:locale:alternate" content={lang === 'es' ? 'en_US' : 'es_ES'} />
+        {otherLocales.map((locale) => (
+          <meta property="og:locale:alternate" content={locale === 'es' ? 'es_ES' : 'en_US'} />
+        ))}
       </>
     )}
     <meta property="og:type" content="website" />

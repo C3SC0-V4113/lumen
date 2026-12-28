@@ -14,7 +14,11 @@ export type DriftlightView = NonNullable<Awaited<ReturnType<typeof loadDriftligh
 export async function loadDriftlight(db: Db, lang: Locale) {
   const game = await getPublishedGame(db, 'driftlight', lang);
   if (!game) return null;
-  const home = await getPublishedHome(db, lang);
+  const other: Locale = lang === 'en' ? 'es' : 'en';
+  const [home, otherGame] = await Promise.all([
+    getPublishedHome(db, lang),
+    getPublishedGame(db, 'driftlight', other),
+  ]);
   const grid = home?.data.sections.find(
     (section) => section.kind === 'grid' && section.items.length > 0
   );
@@ -24,6 +28,7 @@ export async function loadDriftlight(db: Db, lang: Locale) {
   return {
     game: game.data,
     gameFallback: game.fallback,
+    alternates: (otherGame ? [lang, other] : [lang]).sort() as Locale[],
     features,
     notices: getContentNotices([game, ...(home && features ? [home] : [])]),
   };

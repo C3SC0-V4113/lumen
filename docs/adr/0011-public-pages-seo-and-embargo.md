@@ -28,7 +28,9 @@ embargo each need a rule that is enforced on the server.
   languages that serve it. All XML values are escaped.
 - 404 and 500 pages use the public layout, set their status in the page, emit no canonical or
   hreflang, and are `noindex`. They render from dictionaries only, so the 500 page does not depend on
-  D1. The language comes from the request URL.
+  D1. The language comes from the request URL; for a 500 the middleware records it in
+  `locals.errorLocale` before the rewrite, so a failure under `/es` answers in Spanish with status 500.
+  Verified with a forced failing route (not kept in the build).
 - Driftlight features reuse the visible `grid` section of published Home content because the game
   snapshot has no feature list. There are no store or demo URLs in the content, so the wishlist
   section says they are not available yet instead of linking anywhere.
@@ -37,6 +39,13 @@ embargo each need a rule that is enforced on the server.
 
 ## Consequences
 
-- A role's deadline text is shown from the source snapshot even when the date has passed; status, not
-  the clock, decides whether a role is open.
+- A role's deadline is a calendar day in UTC. The "Closes" line is shown through the end of that day
+  and left out afterwards (list cards and detail page); status, not the clock, decides whether a
+  role is open.
+- Job detail, Driftlight and the press kit pass `alternates` to the layout: a language is advertised
+  only if its page answers 200 under the current stale policy, so hreflang agrees with the sitemap.
+  Error pages pass `noindex`, which drops canonical, hreflang and og:url in one prop.
+- Whether open roles exist comes from `listSourceOpenJobs`. Under `hide` an open role whose Spanish
+  text is hidden does not make `/es/jobs` claim there are none: the page says there are open roles
+  and links to the English list.
 - Embargoed press kits need a database read per request; the page is not cacheable.

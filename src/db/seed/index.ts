@@ -577,7 +577,12 @@ export async function seed(db: Db) {
             role: locale === 'en' ? roleEn : roleEs,
             bio: bio ? JSON.stringify(bio) : null,
             madeIn: slug === 'kai-moreno' ? 'Town stories and the trade dialogue' : null,
-            badge: slug === 'kai-moreno' ? 'Founding team · 2024' : null,
+            badge:
+              slug === 'kai-moreno'
+                ? locale === 'en'
+                  ? 'Founding team · 2024'
+                  : 'Equipo fundador · 2024'
+                : null,
             sourceVersion: locale === 'es' && slug === 'kai-moreno' ? 2 : 1,
           };
           return db
@@ -598,7 +603,12 @@ export async function seed(db: Db) {
         city: slug === 'kai-moreno' ? 'San Salvador' : null,
         bio,
         madeIn: slug === 'kai-moreno' ? 'Town stories and the trade dialogue' : null,
-        badge: slug === 'kai-moreno' ? 'Founding team · 2024' : null,
+        badge:
+          slug === 'kai-moreno'
+            ? locale === 'en'
+              ? 'Founding team · 2024'
+              : 'Equipo fundador · 2024'
+            : null,
         portraitMediaId: null,
         links:
           slug === 'kai-moreno'
@@ -641,7 +651,16 @@ export async function seed(db: Db) {
                   label: 'LinkedIn',
                 },
               ]
-            : [],
+            : slug === 'pau-serra'
+              ? [
+                  {
+                    kind: 'portfolio',
+                    url: 'https://example.com/pau/foley',
+                    year: null,
+                    label: 'Foley reel',
+                  },
+                ]
+              : [],
         credits:
           slug === 'kai-moreno'
             ? [

@@ -1,5 +1,6 @@
 ---
 import { BeaconControl } from './beacon-control';
+import ContentNotices from '../../../components/common/content-notices.astro';
 import RichText from '../../../components/common/rich-text.astro';
 import { buttonVariants } from '../../../components/ui/button';
 import { t, type Locale } from '../../../i18n';
@@ -73,16 +74,7 @@ const { section, lang, fallbackNotice = false, staleNotice = false } = Astro.pro
   ></div>
   <div class="relative z-10 mx-auto max-w-7xl">
     <div data-hero="copy" class="max-w-64 hero:max-w-2xl space-y-6">
-      {fallbackNotice && (
-        <p role="status" class="max-w-prose text-sm text-muted-foreground">
-          {t(lang, 'home.fallbackNotice')}
-        </p>
-      )}
-      {staleNotice && (
-        <p role="status" class="max-w-prose text-sm text-muted-foreground">
-          {t(lang, 'home.staleNotice')}
-        </p>
-      )}
+      <ContentNotices lang={lang} fallback={fallbackNotice} stale={staleNotice} />
       <p class="font-mono text-xs tracking-widest text-primary">{t(lang, 'home.gameEyebrow')}</p>
       <h1 id="home-title" class="font-heading text-6xl leading-none hero:text-8xl">
         {section.heading ?? ''}

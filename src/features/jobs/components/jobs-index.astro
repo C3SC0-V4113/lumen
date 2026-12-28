@@ -57,7 +57,26 @@ const groups = [
         <h2 id={`jobs-${group.id}`} class="font-heading text-3xl md:text-4xl">
           {group.title}
         </h2>
-        {group.jobs.length > 0 ? (
+        {group.jobs.length === 0 && group.id === 'open' && view.sourceOpenCount > 0 ? (
+          <Empty>
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <Users aria-hidden="true" />
+              </EmptyMedia>
+              <EmptyTitle>{t(lang, 'jobs.hidden.title')}</EmptyTitle>
+              <EmptyDescription>{t(lang, 'jobs.hidden.body')}</EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              <a
+                class={buttonVariants({ variant: 'default', size: 'touch' })}
+                href={getLocalizedPath('/jobs', 'en')}
+                hreflang="en"
+              >
+                {t(lang, 'jobs.hidden.cta')}
+              </a>
+            </EmptyContent>
+          </Empty>
+        ) : group.jobs.length > 0 ? (
           <ul role="list" class="grid gap-4 md:grid-cols-2">
             {group.jobs.map((job) => (
               <li class="min-w-0">
