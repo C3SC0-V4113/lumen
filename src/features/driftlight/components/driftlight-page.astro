@@ -116,13 +116,15 @@ const stateVariants = { done: 'outline', current: 'default', upcoming: 'outline'
   )}
 
   <section id="wishlist" class="scroll-mt-4 px-5 py-16 md:px-8" aria-labelledby="game-wishlist">
-    <div class="mx-auto flex max-w-3xl flex-col gap-4 rounded-3xl border border-border bg-card p-8 md:p-12">
-      <h2 id="game-wishlist" class="font-heading text-3xl md:text-4xl">
-        {t(lang, 'driftlight.wishlist.title')}
-      </h2>
-      <p class="text-lg leading-relaxed text-muted-foreground">
-        {t(lang, 'driftlight.wishlist.body')}
-      </p>
+    <div class="mx-auto max-w-7xl">
+      <div class="flex max-w-3xl flex-col gap-4 rounded-3xl border border-border bg-card p-8 md:p-12">
+        <h2 id="game-wishlist" class="font-heading text-3xl md:text-4xl">
+          {t(lang, 'driftlight.wishlist.title')}
+        </h2>
+        <p class="text-lg leading-relaxed text-muted-foreground">
+          {t(lang, 'driftlight.wishlist.body')}
+        </p>
+      </div>
     </div>
   </section>
 </Site>
