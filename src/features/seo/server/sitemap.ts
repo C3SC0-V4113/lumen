@@ -1,7 +1,7 @@
 import { locales } from '../../../db/enums';
 import { getPublishedGame } from '../../games/server/queries';
 import { listPublishedJobs } from '../../jobs/server/queries';
-import { loadPressKit } from '../../press-kit/server/views';
+import { readEmbargo } from '../../press-kit/server/views';
 import { listPublishedTeam } from '../../team/server/queries';
 
 import type { Db } from '../../../db';
@@ -16,20 +16,21 @@ export async function collectSitemapEntries(
   db: Db,
   now: Date = new Date()
 ): Promise<SitemapEntry[]> {
+  // The embargo is read once and shared; the press kit needs a readable game text as well.
+  const embargo = await readEmbargo(db, now);
   const perLocale = await Promise.all(
     locales.map(async (locale: Locale) => {
-      const [team, jobs, game, press] = await Promise.all([
+      const [team, jobs, game] = await Promise.all([
         listPublishedTeam(db, locale),
         listPublishedJobs(db, locale),
         getPublishedGame(db, 'driftlight', locale),
-        loadPressKit(db, locale, now),
       ]);
       return {
         locale,
         team: team.map((member) => member.slug),
         jobs: jobs.filter((job) => job.status !== 'draft').map((job) => job.slug),
         game: game !== null,
-        press: press !== null && !press.embargoed,
+        press: game !== null && !embargo.embargoed,
       };
     })
   );

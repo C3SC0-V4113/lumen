@@ -6,6 +6,7 @@ import { t, tf, type Locale } from '../../../i18n';
 import { contentLang } from '../../../i18n/content';
 import { formatDate } from '../../../i18n/date';
 import Site from '../../../layouts/site.astro';
+import { mailtoHref } from '../../../lib/mailto';
 
 import type { PressKitView } from '../server/views';
 
@@ -30,11 +31,15 @@ const { lang, view } = Astro.props;
           id="press-title"
           eyebrow={t(lang, 'presskit.eyebrow')}
           title={t(lang, 'presskit.embargo.title')}
-          intro={tf(lang, 'presskit.embargo.body', { date: formatDate(view.until, lang) })}
+          intro={
+            view.until
+              ? tf(lang, 'presskit.embargo.body', { date: formatDate(view.until, lang) })
+              : t(lang, 'presskit.embargo.unavailable')
+          }
         />
-        <p class="text-lg">
+        <p class="text-lg wrap-anywhere">
           {t(lang, 'presskit.embargo.contact')}{' '}
-          <a class="text-primary underline underline-offset-4" href={`mailto:${view.email}`}>
+          <a class="text-primary underline underline-offset-4" href={mailtoHref(view.email)}>
             {view.email}
           </a>
         </p>
@@ -101,10 +106,10 @@ const { lang, view } = Astro.props;
                 <dt class="font-mono text-xs tracking-widest text-muted-foreground uppercase">
                   {t(lang, 'presskit.facts.contact')}
                 </dt>
-                <dd>
+                <dd class="wrap-anywhere">
                   <a
                     class="text-primary underline underline-offset-4"
-                    href={`mailto:${view.email}`}
+                    href={mailtoHref(view.email)}
                   >
                     {view.email}
                   </a>
@@ -126,14 +131,16 @@ const { lang, view } = Astro.props;
                 >
                   {view.shortDescription}
                 </p>
-                <div>
+                <div class="flex flex-col gap-2">
                   <CopyButton
                     client:only="react"
+                    statusId="copy-status-short"
                     text={view.shortDescription}
                     label={t(lang, 'presskit.copyShort')}
                     copiedLabel={t(lang, 'presskit.copied')}
                     failedLabel={t(lang, 'presskit.copyFailed')}
                   />
+                  <p id="copy-status-short" role="status" class="min-h-6 text-sm"></p>
                 </div>
               </div>
               <div class="flex max-w-prose flex-col gap-4">
@@ -146,14 +153,16 @@ const { lang, view } = Astro.props;
                     <p>{paragraph}</p>
                   ))}
                 </div>
-                <div>
+                <div class="flex flex-col gap-2">
                   <CopyButton
                     client:only="react"
+                    statusId="copy-status-long"
                     text={view.longParagraphs.join('\n\n')}
                     label={t(lang, 'presskit.copyLong')}
                     copiedLabel={t(lang, 'presskit.copied')}
                     failedLabel={t(lang, 'presskit.copyFailed')}
                   />
+                  <p id="copy-status-long" role="status" class="min-h-6 text-sm"></p>
                 </div>
               </div>
             </section>

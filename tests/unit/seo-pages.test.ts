@@ -38,13 +38,13 @@ describe('sitemap and robots', () => {
     expect(xml).toContain('&amp;');
   });
 
-  it('allows indexing only in production and never names the CMS', () => {
+  it('lists the sitemap only in production, never names the CMS and never blocks crawling', () => {
     const production = buildRobotsTxt('production', 'https://lumen.example');
     expect(production).not.toContain('/cms');
     expect(production).toContain('Allow: /');
     expect(production).toContain('Sitemap: https://lumen.example/sitemap.xml');
     for (const env of ['staging', 'local']) {
-      expect(buildRobotsTxt(env, 'https://x.example')).toBe('User-agent: *\nDisallow: /\n');
+      expect(buildRobotsTxt(env, 'https://x.example')).toBe('User-agent: *\nAllow: /\n');
     }
   });
 });
@@ -132,5 +132,29 @@ describe('shared content helpers', () => {
     expect(contentLang('es', true)).toBe('en');
     expect(contentLang('en', true)).toBeUndefined();
     expect(getContentNotices([{ fallback: true, stale: false }]).fallback).toBe(true);
+  });
+});
+
+describe('mailto apply targets', () => {
+  it('keeps the validated mailbox through the serialized href', () => {
+    for (const address of ['a?b@lumen.example', 'a#b@lumen.example', 'a%b@lumen.example']) {
+      const target = getApplyTarget(
+        `mailto:${encodeURIComponent(address.split('@')[0])}@lumen.example`
+      );
+      expect(target).toMatchObject({ kind: 'email', address });
+      const reparsed = new URL(target!.href);
+      expect(reparsed.search).toBe('');
+      expect(reparsed.hash).toBe('');
+      expect(decodeURIComponent(reparsed.pathname)).toBe(address);
+    }
+  });
+
+  it('drops the query, rejects malformed escapes and more than one mailbox', () => {
+    expect(getApplyTarget('mailto:jobs@lumen.example?subject=Hi')?.href).toBe(
+      'mailto:jobs@lumen.example'
+    );
+    expect(getApplyTarget('mailto:jobs%E0%A4%A@lumen.example')).toBeNull();
+    expect(getApplyTarget('mailto:a@lumen.example,b@lumen.example')).toBeNull();
+    expect(getApplyTarget('mailto:a@b@lumen.example')).toBeNull();
   });
 });

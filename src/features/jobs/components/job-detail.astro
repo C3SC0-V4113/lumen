@@ -120,7 +120,9 @@ const status = job.status as keyof typeof jobStatusKeys;
           </a>
         ) : apply?.kind === 'email' ? (
           <div class="flex flex-col items-start gap-3">
-            <p class="text-lg">{tf(lang, 'jobs.apply.emailBody', { email: apply.address })}</p>
+            <p class="max-w-full text-lg wrap-anywhere">
+              {tf(lang, 'jobs.apply.emailBody', { email: apply.address })}
+            </p>
             <a
               class={
                 buttonVariants({ variant: 'lamp', size: 'touch' }) +

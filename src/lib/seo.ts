@@ -43,8 +43,11 @@ export function buildSitemap(entries: readonly SitemapEntry[], siteUrl: string):
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${urls.join('')}</urlset>\n`;
 }
 
-/** Only production is indexable. Staging and local are public URLs that must stay out of search. */
+/**
+ * Only production is indexable, but nothing is disallowed anywhere: a crawler must be able to fetch
+ * a staging page to read its `noindex` header and meta tag. Outside production no sitemap is listed.
+ */
 export function buildRobotsTxt(siteEnv: string, siteUrl: string): string {
-  if (siteEnv !== 'production') return 'User-agent: *\nDisallow: /\n';
+  if (siteEnv !== 'production') return 'User-agent: *\nAllow: /\n';
   return `User-agent: *\nAllow: /\n\nSitemap: ${new URL('/sitemap.xml', siteUrl).toString()}\n`;
 }

@@ -109,6 +109,7 @@ const es: Record<keyof typeof en, string> = {
   'driftlight.roadmap.done': 'Hecho',
   'driftlight.roadmap.current': 'Ahora',
   'driftlight.roadmap.upcoming': 'Próximo',
+  'driftlight.features.default': 'Características',
   'driftlight.wishlist.title': 'Lista de deseados y demo',
   'driftlight.wishlist.body':
     'La página de la tienda y la demo gratuita aún no están disponibles. Cuando lo estén, los enlaces aparecerán aquí.',
@@ -152,7 +153,7 @@ const es: Record<keyof typeof en, string> = {
   'presskit.eyebrow': 'KIT DE PRENSA',
   'presskit.title': 'Kit de prensa de Driftlight',
   'presskit.intro':
-    'Todo lo que necesitas para escribir sobre el juego. Puedes usar estos textos libremente en tu cobertura.',
+    'Datos y descripciones para escribir sobre el juego. Puedes usar estos textos libremente en tu cobertura.',
   'presskit.facts.title': 'Ficha técnica',
   'presskit.facts.developer': 'Desarrollo',
   'presskit.facts.developerValue': 'Lumen, un estudio remoto de {count} personas',
@@ -175,11 +176,17 @@ const es: Record<keyof typeof en, string> = {
     'Aparecerán aquí cuando se publiquen. Escribe al contacto de prensa si los necesitas antes.',
   'presskit.embargo.title': 'Este kit de prensa está bajo embargo',
   'presskit.embargo.body': 'Los materiales estarán disponibles el {date}.',
+  'presskit.embargo.unavailable':
+    'El kit de prensa no está disponible por ahora. Escríbenos y te ayudamos.',
   'presskit.embargo.contact': '¿Preguntas? Escribe a',
   'error.404.title': 'Página no encontrada',
   'error.404.body': 'La página que buscas no existe o se movió.',
   'error.500.title': 'Algo salió mal',
   'error.500.body': 'Inténtalo de nuevo en un momento.',
+  'locale.unavailable.title': 'Aún no disponible en español',
+  'locale.unavailable.body':
+    'Esta página todavía no tiene traducción al español. Puedes leerla en inglés.',
+  'locale.unavailable.cta': 'Ver la versión en inglés',
   'error.home': 'Volver al inicio',
 };
 

@@ -108,6 +108,7 @@ const en = {
   'driftlight.roadmap.done': 'Done',
   'driftlight.roadmap.current': 'Now',
   'driftlight.roadmap.upcoming': 'Next',
+  'driftlight.features.default': 'Features',
   'driftlight.wishlist.title': 'Wishlist and demo',
   'driftlight.wishlist.body':
     'The store page and the free demo are not available yet. When they are, the links will appear here.',
@@ -150,7 +151,7 @@ const en = {
   'presskit.eyebrow': 'PRESS KIT',
   'presskit.title': 'Driftlight press kit',
   'presskit.intro':
-    'Everything you need to write about the game. You can use these texts freely in coverage.',
+    'Facts and descriptions to write about the game. You can use these texts freely in coverage.',
   'presskit.facts.title': 'Fact sheet',
   'presskit.facts.developer': 'Developer',
   'presskit.facts.developerValue': 'Lumen, a remote studio of {count} people',
@@ -173,11 +174,16 @@ const en = {
     'They will appear here once they are published. Write to the press contact if you need them sooner.',
   'presskit.embargo.title': 'This press kit is under embargo',
   'presskit.embargo.body': 'The materials will be available on {date}.',
+  'presskit.embargo.unavailable':
+    'The press kit is not available right now. Please get in touch and we will help.',
   'presskit.embargo.contact': 'Questions? Write to',
   'error.404.title': 'Page not found',
   'error.404.body': 'The page you are looking for does not exist or has moved.',
   'error.500.title': 'Something went wrong',
   'error.500.body': 'Please try again in a moment.',
+  'locale.unavailable.title': 'Not available in this language yet',
+  'locale.unavailable.body': 'This page has no translation yet. You can read it in English.',
+  'locale.unavailable.cta': 'Read the English version',
   'error.home': 'Return home',
 };
 

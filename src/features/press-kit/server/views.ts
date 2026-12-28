@@ -5,34 +5,49 @@ import { getContentNotices } from '../../../i18n/content';
 import { getSettings, type Locale } from '../../content/server/snapshots';
 import { getPublishedGame } from '../../games/server/queries';
 import { listPublishedTeam } from '../../team/server/queries';
-import { isEmbargoed, richTextParagraphs } from '../shared/embargo';
+import { isEmbargoed, isReadableDate, richTextParagraphs } from '../shared/embargo';
 
 import type { Db } from '../../../db';
 
 export type PressKitView = Awaited<ReturnType<typeof loadPressKit>>;
 
+/** The embargo state, read once: `none` (no row or NULL), a readable `until`, or `unreadable`. */
+export async function readEmbargo(db: Db, now: Date) {
+  const row = await db
+    .select({ embargoUntil: pressKit.embargoUntil })
+    .from(pressKit)
+    .where(eq(pressKit.id, 1))
+    .get();
+  const until = row?.embargoUntil ?? null;
+  if (until && !isReadableDate(until)) {
+    // A present but unreadable value holds the kit back; the value itself is not logged.
+    console.error('[press-kit] The stored embargo date is unreadable; the kit is withheld.');
+    return { embargoed: true as const, until: null };
+  }
+  return isEmbargoed(until, now)
+    ? { embargoed: true as const, until }
+    : { embargoed: false as const, until: null };
+}
+
 /**
- * The embargo is evaluated here, on every request, and an embargoed kit returns only the date and
+ * The embargo is evaluated by `readEmbargo`, on every request, and an embargoed kit returns only the date and
  * the press contact: no facts or descriptions reach the page. The press_kit row is read directly
  * because it has no snapshot (ADR 0011); it holds only the embargo and the download state.
  */
-export async function loadPressKit(db: Db, lang: Locale, now: Date = new Date()) {
-  const [settings, row] = await Promise.all([
-    getSettings(db),
-    db
-      .select({ embargoUntil: pressKit.embargoUntil })
-      .from(pressKit)
-      .where(eq(pressKit.id, 1))
-      .get(),
-  ]);
-  const until = row?.embargoUntil ?? null;
-  if (isEmbargoed(until, now)) {
-    return { embargoed: true as const, until: until as Date, email: settings.pressEmail };
+export async function loadPressKit(
+  db: Db,
+  lang: Locale,
+  now: Date = new Date(),
+  embargo?: Awaited<ReturnType<typeof readEmbargo>>
+) {
+  const [settings, state] = await Promise.all([getSettings(db), embargo ?? readEmbargo(db, now)]);
+  if (state.embargoed) {
+    return { embargoed: true as const, until: state.until, email: settings.pressEmail };
   }
   const other: Locale = lang === 'en' ? 'es' : 'en';
   const [game, team, otherGame] = await Promise.all([
     getPublishedGame(db, 'driftlight', lang),
-    listPublishedTeam(db, lang),
+    listPublishedTeam(db, 'en'),
     getPublishedGame(db, 'driftlight', other),
   ]);
   if (!game) return null;
@@ -41,6 +56,7 @@ export async function loadPressKit(db: Db, lang: Locale, now: Date = new Date())
     embargoed: false as const,
     email: settings.pressEmail,
     alternates: (otherGame ? [lang, other] : [lang]).sort() as Locale[],
+    // The studio size is the published English roster in both languages, never the readable subset.
     teamSize: team.length,
     release: game.data.releaseLabel,
     platforms: game.data.platformsLabel,

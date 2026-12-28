@@ -20,10 +20,25 @@ embargo each need a rule that is enforced on the server.
   the team size from the published team list. Logos, screenshots and the zip are left out until media
   serving and the build job exist (ADR 0007, phase 13); no dead download is shown.
 - Only `SITE_ENV=production` is indexable. Other environments send `X-Robots-Tag` (middleware) and a
-  robots meta tag, and `robots.txt` disallows everything. Production `robots.txt` allows everything and points to
-  `sitemap.xml`. It does not name `/cms`: the CMS answers 404 without a session, so listing it would
-  reveal it, and CMS responses send `X-Robots-Tag: noindex`, which a crawler can only see if it may
-  fetch them.
+  robots meta tag, and their `robots.txt` allows crawling and lists no sitemap: a crawler that may
+  not fetch a page can never read its `noindex`, and a blocked URL can still be indexed without
+  content. Production `robots.txt` allows everything and points to `sitemap.xml`. It does not name
+  `/cms`: the CMS answers 404 without a session, so listing it would reveal it, and CMS responses
+  send `X-Robots-Tag: noindex`, which a crawler can only see if it may fetch them. If staging must
+  not be discoverable at all, it needs authentication, not `robots.txt`.
+- An unreadable `embargo_until` on an existing `press_kit` row (an invalid date) means embargoed:
+  the localized safe page without a date, `no-store`, `noindex`, out of the sitemap, and one log
+  line that never contains the stored value. A missing row or a `NULL` value means no embargo.
+- Press kit responses are always `no-store`; `sitemap.xml` is `no-cache` (revalidated on every use),
+  so editing an embargo takes effect on the next request. The sitemap reads the embargo once.
+- When a page is public in English but its Spanish text is hidden (stale policy `hide`), the
+  navigation does not query availability. The Spanish route answers a short localized page that says
+  so and links to the English version: `noindex`, no canonical or hreflang. Section pages
+  (Driftlight, Press kit) answer 200; detail pages (job, person) keep the 404. Content that is not
+  public in English gets the ordinary 404.
+- The snapshot key (the entity id) is the only identity of a job, person or game in links, joins,
+  sitemap and alternates. A `slug` inside a localized payload is ignored.
+- The studio size in the fact sheet is the published English roster, in both languages.
 - `sitemap.xml` is built from published snapshots only. Each URL lists alternates only for the
   languages that serve it. All XML values are escaped.
 - 404 and 500 pages use the public layout, set their status in the page, emit no canonical or

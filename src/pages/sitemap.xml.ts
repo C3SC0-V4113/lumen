@@ -10,6 +10,10 @@ import type { APIRoute } from 'astro';
 export const GET: APIRoute = async () => {
   const entries = await collectSitemapEntries(getDb(env.DB));
   return new Response(buildSitemap(entries, SITE_URL), {
-    headers: { 'Content-Type': 'application/xml; charset=utf-8' },
+    // Revalidated on every use, so an embargo edit shows on the next request.
+    headers: {
+      'Content-Type': 'application/xml; charset=utf-8',
+      'Cache-Control': 'no-cache',
+    },
   });
 };
