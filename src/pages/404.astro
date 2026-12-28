@@ -1,0 +1,9 @@
+---
+import ErrorPage from '../components/common/error-page.astro';
+import { getLocaleFromUrl, t } from '../i18n';
+
+Astro.response.status = 404;
+const lang = getLocaleFromUrl(Astro.request.url);
+---
+
+<ErrorPage lang={lang} title={t(lang, 'error.404.title')} description={t(lang, 'error.404.body')} />

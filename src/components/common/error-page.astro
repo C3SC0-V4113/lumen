@@ -1,0 +1,50 @@
+---
+import { SearchX } from 'lucide-react';
+
+import { getLocalizedPath, t, type Locale } from '../../i18n';
+import Site from '../../layouts/site.astro';
+import { buttonVariants } from '../ui/button';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '../ui/empty';
+
+interface Props {
+  lang: Locale;
+  title: string;
+  description: string;
+  actionLabel?: string;
+  actionHref?: string;
+}
+const { lang, title, description, actionLabel, actionHref } = Astro.props;
+---
+
+<Site lang={lang} title={title} description={description} noindex>
+  <section class="px-5 py-16 md:px-8" aria-labelledby="error-title">
+    <div class="mx-auto max-w-7xl">
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <SearchX aria-hidden="true" />
+          </EmptyMedia>
+          <EmptyTitle>
+            <h1 id="error-title">{title}</h1>
+          </EmptyTitle>
+          <EmptyDescription>{description}</EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <a
+            class={buttonVariants({ variant: 'outline', size: 'touch' })}
+            href={actionHref ?? getLocalizedPath('/', lang)}
+          >
+            {actionLabel ?? t(lang, 'error.home')}
+          </a>
+        </EmptyContent>
+      </Empty>
+    </div>
+  </section>
+</Site>
