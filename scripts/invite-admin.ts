@@ -10,9 +10,10 @@ import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { serializeSeedQuery } from './seed-sql';
 import * as schema from '../src/db/schema';
 import { randomToken } from '../src/features/auth/server/crypto';
-import { invitationStatements } from '../src/features/auth/server/links';
+import { operatorInvitationStatements } from '../src/features/auth/server/links';
 import { createInvitationSchema } from '../src/features/auth/shared/schemas';
 import { getLocalizedPath } from '../src/i18n';
+import { shouldRedirectToHttps } from '../src/lib/security-headers';
 
 import type { Db } from '../src/db';
 
@@ -32,8 +33,22 @@ const { values } = parseArgs({
   },
 });
 
+/** The link is a credential, so it may only point at an exact origin, over HTTPS unless local. */
+function linkOrigin(value: string) {
+  const url = URL.canParse(value) ? new URL(value) : null;
+  // `href` equals the origin only without credentials, path, query or fragment.
+  if (!url || url.href !== `${url.origin}/`) return null;
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+  return shouldRedirectToHttps(url.protocol, url.hostname) ? null : url.origin;
+}
+
+const origin = linkOrigin(values.origin);
+if (!origin) {
+  console.error('--origin must be an https:// origin with no path, or http:// on this machine.');
+  process.exit(2);
+}
 const input = createInvitationSchema.safeParse({ ...values, role: 'admin' });
-if (!input.success || !URL.canParse(values.origin)) {
+if (!input.success) {
   console.error(
     'Usage: pnpm run auth:invite-admin --email you@example.com --name "Your name" ' +
       '[--locale en|es] [--origin https://…] [--sql file.sql]'
@@ -44,7 +59,7 @@ if (!input.success || !URL.canParse(values.origin)) {
 const { locale, ...invitation } = input.data;
 const token = randomToken();
 const db = drizzle(new Database(':memory:'), { schema }) as unknown as Db;
-const sql = invitationStatements(db, invitation, { createdBy: null, token, now: Date.now() })
+const sql = operatorInvitationStatements(db, invitation, { token, now: Date.now() })
   .map((statement) => {
     const query = statement.toSQL();
     return `${serializeSeedQuery(query.sql, query.params)};\n`;
@@ -52,8 +67,17 @@ const sql = invitationStatements(db, invitation, { createdBy: null, token, now: 
   .join('');
 
 if (values.sql) {
-  writeFileSync(values.sql, sql, { mode: 0o600 });
-  console.warn(`Wrote ${values.sql}. The link works after you run it against the database.`);
+  try {
+    // `wx` refuses an existing file or link, whose owner and permissions would otherwise remain.
+    writeFileSync(values.sql, sql, { mode: 0o600, flag: 'wx' });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : 'unknown error';
+    console.error(`Could not create ${values.sql}: ${reason}`);
+    process.exit(1);
+  }
+  console.warn(
+    `Wrote ${values.sql}. The link works after you run it against the database. Then delete it.`
+  );
 } else {
   const directory = mkdtempSync(join(tmpdir(), 'lumen-invite-'));
   try {
@@ -69,6 +93,6 @@ if (values.sql) {
   }
 }
 
-const link = new URL(getLocalizedPath('/cms/invite', locale), values.origin);
+const link = new URL(getLocalizedPath('/cms/invite', locale), origin);
 link.searchParams.set('token', token);
 process.stdout.write(`${link.href}\n`);
