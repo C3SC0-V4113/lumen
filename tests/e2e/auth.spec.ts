@@ -20,11 +20,12 @@ const copy = {
     password: 'Password',
     submit: 'Sign in',
     wrong: 'The email or password is not correct.',
-    signedIn: 'You are signed in',
+    signedIn: 'Overview',
     signOut: 'Sign out',
     emailError: 'Enter a valid email address.',
     passwordError: 'Enter your password.',
-    failed: 'Something went wrong. Try again in a moment.',
+    account: 'Account',
+    failed: 'You are still signed in. Try again in a moment.',
   },
   es: {
     prefix: '/es',
@@ -33,11 +34,12 @@ const copy = {
     password: 'Contraseña',
     submit: 'Iniciar sesión',
     wrong: 'El correo o la contraseña no son correctos.',
-    signedIn: 'Has iniciado sesión',
+    signedIn: 'Resumen',
     signOut: 'Cerrar sesión',
     emailError: 'Escribe un correo electrónico válido.',
     passwordError: 'Escribe tu contraseña.',
-    failed: 'Algo salió mal. Inténtalo de nuevo en un momento.',
+    account: 'Cuenta',
+    failed: 'Tu sesión sigue abierta. Inténtalo de nuevo en un momento.',
   },
 } as const;
 
@@ -74,6 +76,12 @@ async function submitSignIn(page: Page, email: string, value: string, lang: 'en'
   await page.getByLabel(text.email, { exact: true }).fill(email);
   await page.getByLabel(text.password, { exact: true }).fill(value);
   await page.getByRole('button', { name: text.submit, exact: true }).click();
+}
+
+async function signOut(page: Page, lang: 'en' | 'es' = 'en') {
+  const text = copy[lang];
+  await page.getByRole('button', { name: text.account }).click();
+  await page.getByRole('menuitem', { name: text.signOut }).click();
 }
 
 async function invite(request: APIRequestContext, email: string) {
@@ -114,7 +122,7 @@ for (const lang of ['en', 'es'] as const) {
 
     await page.goto(`${text.prefix}/cms/login`);
     await expect(page).toHaveURL(`${text.prefix}/cms`);
-    await page.getByRole('button', { name: text.signOut }).click();
+    await signOut(page, lang);
     await expect(page).toHaveURL(`${text.prefix}/cms/login`);
 
     // The old cookie is worthless even if someone kept a copy.
@@ -207,7 +215,7 @@ for (const lang of ['en', 'es'] as const) {
     // Deleting this account's sessions always fails; see setup/accounts.ts.
     await signIn(page, 'stuck@e2e.test', password, lang);
     await expect(page).toHaveURL(`${text.prefix}/cms`);
-    await page.getByRole('button', { name: text.signOut }).click();
+    await signOut(page, lang);
     await expect(page.getByRole('alert')).toContainText(text.failed);
     expect((await sessionCookie(context)).value).not.toBe('');
     expect((await page.goto(`${text.prefix}/cms`))?.status()).toBe(200);
@@ -354,7 +362,9 @@ test('resetting a password signs the person out everywhere', async ({
   const otherDevice = await elsewhere.newPage();
   await choosePassword(otherDevice, nextPassword);
 
-  expect((await person.goto('/es/cms'))?.status()).toBe(404);
+  // Their session is gone, but this browser may sign in again.
+  await person.goto('/es/cms');
+  await expect(person).toHaveURL('/es/cms/login?next=%2Fes%2Fcms');
   await signIn(person, email, password, 'es');
   await expect(person.getByRole('alert')).toContainText('no son correctos');
   await submitSignIn(person, email, nextPassword, 'es');
@@ -363,7 +373,10 @@ test('resetting a password signs the person out everywhere', async ({
   await elsewhere.close();
 });
 
-test('refuses requests without a valid form token or from another origin', async ({ request }) => {
+test('refuses requests without a valid form token or from another origin', async ({
+  page: admin,
+  request,
+}) => {
   const page = await request.get('/cms/login');
   const token = /name="csrf"[^>]*value="([^"]+)"/.exec(await page.text())?.[1] ?? '';
   expect(token).not.toBe('');
@@ -385,7 +398,9 @@ test('refuses requests without a valid form token or from another origin', async
     }),
   ];
   // Astro lets JSON through because browsers preflight it; the action checks the origin itself.
-  const badJsonOrigin = await request.post('/_actions/auth.createPasswordReset', {
+  await signIn(admin, 'admin@e2e.test', password);
+  await expect(admin).toHaveURL('/cms');
+  const badJsonOrigin = await admin.request.post('/_actions/auth.createPasswordReset', {
     headers: { origin: 'https://evil.example' },
     data: { userId: 'e2e-editor' },
   });
@@ -510,7 +525,7 @@ test('hides the CMS and the auth library, and protects every response', async ({
     const headers = response.headers();
     expect(headers['x-robots-tag'], path).toBe('noindex, nofollow');
     expect(headers['x-frame-options'], path).toBe('DENY');
-    expect(headers['cache-control'], path).toBe(path.startsWith('/api/') ? undefined : 'no-store');
+    expect(headers['cache-control'], path).toBe('no-store');
   }
 });
 
