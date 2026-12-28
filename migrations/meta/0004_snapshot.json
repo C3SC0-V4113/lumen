@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "e1aa7a83-ed20-49a6-93df-0e9f4a2fd81a",
+  "id": "efe8de77-3c4a-400d-927d-aa6deb40850e",
   "prevId": "bc2a63db-fb97-4a57-86ea-ee61d2dcdd7e",
   "tables": {
     "account": {
@@ -851,6 +851,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "issuer_version": {
+          "name": "issuer_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "integer",
@@ -893,9 +900,24 @@
           "columns": ["token_hash"],
           "isUnique": true
         },
+        "invitation_claim_id_unique": {
+          "name": "invitation_claim_id_unique",
+          "columns": ["claim_id"],
+          "isUnique": true
+        },
         "invitation_email_idx": {
           "name": "invitation_email_idx",
           "columns": ["email"],
+          "isUnique": false
+        },
+        "invitation_created_by_idx": {
+          "name": "invitation_created_by_idx",
+          "columns": ["created_by"],
+          "isUnique": false
+        },
+        "invitation_team_member_idx": {
+          "name": "invitation_team_member_idx",
+          "columns": ["team_member_id"],
           "isUnique": false
         },
         "invitation_expires_idx": {
@@ -934,6 +956,10 @@
         "invitation_email_normalized_check": {
           "name": "invitation_email_normalized_check",
           "value": "email = lower(trim(email))"
+        },
+        "invitation_issuer_version_check": {
+          "name": "invitation_issuer_version_check",
+          "value": "(created_by IS NULL) = (issuer_version IS NULL)"
         }
       }
     },
@@ -1489,6 +1515,20 @@
           "notNull": true,
           "autoincrement": false
         },
+        "issuer_version": {
+          "name": "issuer_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "target_version": {
+          "name": "target_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "integer",
@@ -1531,9 +1571,19 @@
           "columns": ["token_hash"],
           "isUnique": true
         },
+        "password_reset_claim_id_unique": {
+          "name": "password_reset_claim_id_unique",
+          "columns": ["claim_id"],
+          "isUnique": true
+        },
         "password_reset_user_idx": {
           "name": "password_reset_user_idx",
           "columns": ["user_id"],
+          "isUnique": false
+        },
+        "password_reset_created_by_idx": {
+          "name": "password_reset_created_by_idx",
+          "columns": ["created_by"],
           "isUnique": false
         },
         "password_reset_expires_idx": {

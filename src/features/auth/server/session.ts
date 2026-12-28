@@ -1,6 +1,17 @@
+import { and, eq } from 'drizzle-orm';
+
+import { session as sessionTable } from '@/db/schema';
+
+import { claimSession, type Actor } from './audit';
 import { createAuth, type CurrentUser } from './auth';
 
 import type { Db } from '@/db';
+
+interface SessionEnvironment {
+  db: Db;
+  secret: string;
+  origin: string;
+}
 
 /**
  * The account behind the request's session cookie, read from D1. Role, activation and credential
@@ -8,9 +19,9 @@ import type { Db } from '@/db';
  * very next request. `setCookies` carries the renewed session cookie when there is one.
  */
 export async function readSession(
-  environment: { db: Db; secret: string; origin: string },
+  environment: SessionEnvironment,
   requestHeaders: Headers
-): Promise<{ user: CurrentUser; setCookies: string[] } | null> {
+): Promise<{ user: CurrentUser; actor: Actor; setCookies: string[] } | null> {
   const { headers, response } = await createAuth(environment).api.getSession({
     headers: requestHeaders,
     returnHeaders: true,
@@ -26,6 +37,31 @@ export async function readSession(
       role: user.role as CurrentUser['role'],
       teamMemberId: user.teamMemberId ?? null,
     },
+    actor: { userId: user.id, sessionId: session.id },
     setCookies: headers.getSetCookie(),
   };
+}
+
+/**
+ * Deletes the request's session and audits it, together. It throws when D1 does, so the caller must
+ * clear the cookie only afterwards. Better Auth's own sign-out hides that failure. A session that is
+ * already gone is a success with nothing to record.
+ */
+export async function endSession(environment: SessionEnvironment, requestHeaders: Headers) {
+  const current = await createAuth(environment).api.getSession({
+    headers: requestHeaders,
+    query: { disableRefresh: true },
+  });
+  if (!current) return;
+  const { db } = environment;
+  const actor = { userId: current.user.id, sessionId: current.session.id };
+  const claim = claimSession(db, actor, {
+    action: 'auth.sign_out',
+    entityType: 'user',
+    entityId: actor.userId,
+  });
+  await db.batch([
+    claim.statement,
+    db.delete(sessionTable).where(and(eq(sessionTable.id, actor.sessionId), claim.granted)),
+  ]);
 }

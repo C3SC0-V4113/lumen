@@ -1,7 +1,9 @@
 // @vitest-environment node
-import { and, eq } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/d1';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import * as schema from '../../src/db/schema';
 import {
   account,
   auditLog,
@@ -11,7 +13,6 @@ import {
   session,
   user,
 } from '../../src/db/schema';
-import { createAuth } from '../../src/features/auth/server/auth';
 import {
   acceptInvitation,
   createInvitation,
@@ -21,22 +22,25 @@ import {
   INVITATION_TTL_MS,
   PASSWORD_RESET_TTL_MS,
   redeemPasswordReset,
+  setPasswordFromLink,
 } from '../../src/features/auth/server/links';
 import { hashPassword, verifyPassword } from '../../src/features/auth/server/password';
 import {
   clientNetwork,
+  linkLimits,
   purgeExpiredLimits,
   refundAttempt,
   reserveAttempt,
   signInLimits,
 } from '../../src/features/auth/server/rate-limit';
-import { readSession } from '../../src/features/auth/server/session';
+import { endSession, readSession } from '../../src/features/auth/server/session';
 import { signIn } from '../../src/features/auth/server/sign-in';
-import { setUserActive } from '../../src/features/auth/server/users';
+import { setUserActive, setUserRole } from '../../src/features/auth/server/users';
 import { createLocalD1 } from '../helpers/d1';
 
 import type { Db } from '../../src/db';
 import type { UserRole } from '../../src/db/enums';
+import type { Actor } from '../../src/features/auth/server/audit';
 
 vi.mock('../../src/features/auth/server/password', { spy: true });
 // Every step crosses into workerd, and password hashing is slow on purpose.
@@ -48,6 +52,7 @@ const password = 'a long enough phrase';
 const nextPassword = 'another long enough phrase';
 
 let db: Db;
+let d1: D1Database;
 let dispose: () => Promise<void>;
 let passwordHash: string;
 
@@ -69,9 +74,36 @@ async function addUser(id: string, role: UserRole = 'editor') {
   return { id, email };
 }
 
-function attempt(email: string, attemptPassword = password, network = '203.0.113.1') {
+/** An admin with an open session, which every change they make must present. */
+async function addAdmin(id: string) {
+  const admin = await addUser(id, 'admin');
+  return { ...admin, actor: await openSession(id) };
+}
+
+async function openSession(userId: string): Promise<Actor> {
+  const [{ credentialVersion }] = await db.select().from(user).where(eq(user.id, userId));
+  const now = new Date();
+  const sessionId = crypto.randomUUID();
+  await db.insert(session).values({
+    id: sessionId,
+    token: crypto.randomUUID(),
+    userId,
+    credentialVersion,
+    expiresAt: new Date(now.getTime() + 60_000),
+    createdAt: now,
+    updatedAt: now,
+  });
+  return { userId, sessionId };
+}
+
+function attempt(
+  email: string,
+  attemptPassword = password,
+  network: string | null = '203.0.113.1',
+  deviceId: string | null = null
+) {
   return signIn(
-    { db, secret, origin, headers: new Headers(), network, deviceId: null },
+    { db, secret, origin, headers: new Headers(), network, deviceId },
     { email, password: attemptPassword }
   );
 }
@@ -83,11 +115,12 @@ async function signedInHeaders(email: string, attemptPassword = password) {
 }
 
 const current = (headers: Headers) => readSession({ db, secret, origin }, headers);
+const signOut = (headers: Headers) => endSession({ db, secret, origin }, headers);
 const auditActions = async () =>
   (await db.select({ action: auditLog.action }).from(auditLog)).map(({ action }) => action);
 
 beforeAll(async () => {
-  ({ db, dispose } = await createLocalD1());
+  ({ d1, db, dispose } = await createLocalD1());
   passwordHash = await hashPassword(password);
 }, 60_000);
 
@@ -150,6 +183,33 @@ describe('sign-in', () => {
     }
   });
 
+  it('runs the same queries for an unknown address as for a wrong password', async () => {
+    const { email } = await addUser('ana');
+    const inactive = await addUser('ben');
+    await db.update(user).set({ active: false }).where(eq(user.id, inactive.id));
+    const queries: string[] = [];
+    const logged = drizzle(d1, { schema, logger: { logQuery: (query) => queries.push(query) } });
+    const queriesFor = async (address: string) => {
+      queries.length = 0;
+      const outcome = await signIn(
+        {
+          db: logged,
+          secret,
+          origin,
+          headers: new Headers(),
+          network: '192.0.2.9',
+          deviceId: null,
+        },
+        { email: address, password: 'not the password' }
+      );
+      expect(outcome).toEqual({ kind: 'rejected' });
+      return [...queries].sort();
+    };
+    const known = await queriesFor(email);
+    expect(await queriesFor('nobody@example.com')).toEqual(known);
+    expect(await queriesFor(inactive.email)).toEqual(known);
+  });
+
   it('never writes the attempted address or password anywhere', async () => {
     await attempt('nobody@example.com', 'some secret phrase');
     const stored = JSON.stringify([
@@ -175,20 +235,33 @@ describe('sessions', () => {
     expect(await current(headers)).toBeNull();
   });
 
-  it('ends the session on sign-out and clears the cookie with its own attributes', async () => {
+  it('ends the session on sign-out and audits it once, however often it is sent', async () => {
     const { email } = await addUser('ana');
     const headers = await signedInHeaders(email);
-    const result = await createAuth({ db, secret, origin }).api.signOut({
-      headers,
-      returnHeaders: true,
-    });
-    const cleared = result.headers
-      .getSetCookie()
-      .find((value) => value.startsWith('__Host-lumen.session='));
-    expect(cleared).toMatch(/Max-Age=0/);
-    expect(cleared).toMatch(/Secure/);
+    await Promise.all([signOut(headers), signOut(headers)]);
+    await signOut(headers);
+    await signOut(new Headers());
     expect(await db.select().from(session)).toEqual([]);
     expect(await current(headers)).toBeNull();
+    expect((await auditActions()).filter((a) => a === 'auth.sign_out')).toHaveLength(1);
+  });
+
+  it('reports a sign-out that D1 could not store, and succeeds on the next try', async () => {
+    const { id, email } = await addUser('ana');
+    const headers = await signedInHeaders(email);
+    await db.run(sql`CREATE TRIGGER fail_delete BEFORE DELETE ON session
+      BEGIN SELECT RAISE(ABORT, 'unavailable'); END`);
+    try {
+      await expect(signOut(headers)).rejects.toThrow();
+    } finally {
+      await db.run(sql`DROP TRIGGER fail_delete`);
+    }
+    expect((await current(headers))?.user.id).toBe(id);
+    expect(await auditActions()).toEqual(['auth.sign_in']);
+
+    await signOut(headers);
+    expect(await current(headers)).toBeNull();
+    expect(await auditActions()).toEqual(['auth.sign_in', 'auth.sign_out']);
   });
 
   it('renews after an hour and refuses an expired or tampered session', async () => {
@@ -210,13 +283,14 @@ describe('sessions', () => {
   });
 
   it('keeps sessions void after deactivating and reactivating an account', async () => {
+    const admin = await addAdmin('admin');
     const { id, email } = await addUser('ana');
     const headers = await signedInHeaders(email);
-    const [open] = await db.select().from(session);
+    const [open] = await db.select().from(session).where(eq(session.userId, id));
 
-    await setUserActive(db, id, false, 'admin');
+    await setUserActive(db, admin.actor, id, false);
     expect(await current(headers)).toBeNull();
-    await setUserActive(db, id, true, 'admin');
+    await setUserActive(db, admin.actor, id, true);
     // A session written by a sign-in that was already under way when the account was closed.
     await db.insert(session).values(open);
     expect(await current(headers)).toBeNull();
@@ -228,8 +302,8 @@ describe('invitations', () => {
   const invite = { email: 'new@example.com', name: 'New Person', role: 'editor' as const };
 
   it('creates exactly one account when two requests use the same link at once', async () => {
-    const admin = await addUser('admin', 'admin');
-    const link = await createInvitation(db, invite, admin.id);
+    const admin = await addAdmin('admin');
+    const link = await createInvitation(db, admin.actor, invite);
     const token = link?.token ?? '';
 
     const results = await Promise.all([
@@ -252,9 +326,9 @@ describe('invitations', () => {
   });
 
   it('stores only the hash, and refuses used, expired, replaced and wrong-purpose links', async () => {
-    const admin = await addUser('admin', 'admin');
-    const first = await createInvitation(db, invite, admin.id);
-    const second = await createInvitation(db, invite, admin.id);
+    const admin = await addAdmin('admin');
+    const first = await createInvitation(db, admin.actor, invite);
+    const second = await createInvitation(db, admin.actor, invite);
     const token = second?.token ?? '';
     expect(JSON.stringify(await db.select().from(invitation))).not.toContain(token);
 
@@ -266,12 +340,12 @@ describe('invitations', () => {
     expect(await findInvitationEmail(db, token)).toBe(invite.email);
     expect(await acceptInvitation(db, { token, password }, hashPassword)).toBe(invite.email);
     expect(await acceptInvitation(db, { token, password }, hashPassword)).toBeNull();
-    expect(await createInvitation(db, invite, admin.id)).toBeNull();
+    expect(await createInvitation(db, admin.actor, invite)).toBeNull();
   });
 
   it('refuses a link that expires or loses its admin while the password is being hashed', async () => {
-    const admin = await addUser('admin', 'admin');
-    const link = await createInvitation(db, invite, admin.id);
+    const admin = await addAdmin('admin');
+    const link = await createInvitation(db, admin.actor, invite);
     const token = link?.token ?? '';
 
     let now = Date.now();
@@ -290,8 +364,8 @@ describe('invitations', () => {
   });
 
   it('rolls back completely when the address already got an account', async () => {
-    const admin = await addUser('admin', 'admin');
-    const link = await createInvitation(db, { ...invite, email: 'ana@example.com' }, admin.id);
+    const admin = await addAdmin('admin');
+    const link = await createInvitation(db, admin.actor, { ...invite, email: 'ana@example.com' });
     await addUser('ana');
 
     const token = link?.token ?? '';
@@ -304,11 +378,11 @@ describe('invitations', () => {
 
 describe('password resets', () => {
   it('lets one of two concurrent uses win and signs the user out everywhere', async () => {
-    const admin = await addUser('admin', 'admin');
+    const admin = await addAdmin('admin');
     const ana = await addUser('ana');
     const headers = await signedInHeaders(ana.email);
     const adminHeaders = await signedInHeaders(admin.email);
-    const link = await createPasswordReset(db, ana.id, admin.id);
+    const link = await createPasswordReset(db, admin.actor, ana.id);
     const token = link?.token ?? '';
 
     const results = await Promise.all([
@@ -327,11 +401,11 @@ describe('password resets', () => {
   });
 
   it('voids the session of a sign-in that was under way during the reset', async () => {
-    const admin = await addUser('admin', 'admin');
+    const admin = await addAdmin('admin');
     const ana = await addUser('ana');
-    const link = await createPasswordReset(db, ana.id, admin.id);
+    const link = await createPasswordReset(db, admin.actor, ana.id);
     const headers = await signedInHeaders(ana.email);
-    const [stale] = await db.select().from(session);
+    const [stale] = await db.select().from(session).where(eq(session.userId, ana.id));
     await redeemPasswordReset(
       db,
       { token: link?.token ?? '', password: nextPassword },
@@ -343,12 +417,12 @@ describe('password resets', () => {
   });
 
   it('never leaves a usable old-password session when both run together', async () => {
-    const admin = await addUser('admin', 'admin');
+    const admin = await addAdmin('admin');
     const ana = await addUser('ana');
     for (let round = 0; round < 4; round += 1) {
       const oldPassword = round % 2 === 0 ? password : nextPassword;
       const newPassword = round % 2 === 0 ? nextPassword : password;
-      const link = await createPasswordReset(db, ana.id, admin.id);
+      const link = await createPasswordReset(db, admin.actor, ana.id);
       const [outcome] = await Promise.all([
         attempt(ana.email, oldPassword),
         redeemPasswordReset(db, { token: link?.token ?? '', password: newPassword }, hashPassword),
@@ -362,10 +436,10 @@ describe('password resets', () => {
   });
 
   it('refuses expired, replaced, wrong-purpose, removed-admin and inactive-user links', async () => {
-    const admin = await addUser('admin', 'admin');
+    const admin = await addAdmin('admin');
     const ana = await addUser('ana');
-    const first = await createPasswordReset(db, ana.id, admin.id);
-    const second = await createPasswordReset(db, ana.id, admin.id);
+    const first = await createPasswordReset(db, admin.actor, ana.id);
+    const second = await createPasswordReset(db, admin.actor, ana.id);
     const token = second?.token ?? '';
 
     expect(await findPasswordResetEmail(db, first?.token ?? '')).toBeNull();
@@ -373,17 +447,245 @@ describe('password resets', () => {
     expect(await acceptInvitation(db, { token, password }, hashPassword)).toBeNull();
     expect(await findPasswordResetEmail(db, token)).toBe(ana.email);
 
-    await setUserActive(db, ana.id, false, admin.id);
+    await setUserActive(db, admin.actor, ana.id, false);
     expect(await findPasswordResetEmail(db, token)).toBeNull();
-    expect(await createPasswordReset(db, ana.id, admin.id)).toBeNull();
-    await setUserActive(db, ana.id, true, admin.id);
+    expect(await createPasswordReset(db, admin.actor, ana.id)).toBeNull();
+    await setUserActive(db, admin.actor, ana.id, true);
 
-    await setUserActive(db, admin.id, false, 'other');
-    expect(await redeemPasswordReset(db, { token, password }, hashPassword)).toBeNull();
+    const third = await createPasswordReset(db, admin.actor, ana.id);
+    await setUserActive(db, admin.actor, admin.id, false);
+    expect(
+      await redeemPasswordReset(db, { token: third?.token ?? '', password }, hashPassword)
+    ).toBeNull();
+  });
+});
+
+describe('admin changes', () => {
+  const invite = { email: 'new@example.com', name: 'New Person', role: 'editor' as const };
+  const everything = async () => ({
+    invitations: await db.select().from(invitation),
+    resets: await db.select().from(passwordReset),
+    audit: await db.select().from(auditLog),
+  });
+
+  // Each one commits after the action has checked the session and before it writes.
+  const lostAccess: Array<[string, (admin: Actor, boss: Actor) => Promise<unknown>]> = [
+    ['signed out', (admin) => db.delete(session).where(eq(session.id, admin.sessionId))],
+    [
+      'reset their password',
+      async (admin, boss) => {
+        const link = await createPasswordReset(db, boss, admin.userId);
+        return redeemPasswordReset(db, { token: link?.token ?? '', password }, hashPassword);
+      },
+    ],
+    ['was demoted', (admin, boss) => setUserRole(db, boss, admin.userId, 'editor')],
+    ['was deactivated', (admin, boss) => setUserActive(db, boss, admin.userId, false)],
+    [
+      'has an expired session',
+      (admin) =>
+        db
+          .update(session)
+          .set({ expiresAt: new Date(Date.now() - 1) })
+          .where(eq(session.id, admin.sessionId)),
+    ],
+  ];
+
+  it.each(lostAccess)('change nothing once the admin %s', async (_case, loseAccess) => {
+    const boss = await addAdmin('boss');
+    const admin = await addUser('admin', 'admin');
+    const ana = await addUser('ana');
+    const checked = await current(await signedInHeaders(admin.email));
+    if (!checked) throw new Error('Expected a session');
+    const pendingInvitation = await createInvitation(db, boss.actor, invite);
+    const pendingReset = await createPasswordReset(db, boss.actor, ana.id);
+
+    await loseAccess(checked.actor, boss.actor);
+    const before = await everything();
+
+    expect(await createInvitation(db, checked.actor, invite)).toBeNull();
+    expect(await createPasswordReset(db, checked.actor, ana.id)).toBeNull();
+    expect(await setUserActive(db, checked.actor, ana.id, false)).toBe(false);
+    expect(await setUserRole(db, checked.actor, ana.id, 'admin')).toBe(false);
+
+    expect(await everything()).toEqual(before);
+    expect(await findInvitationEmail(db, pendingInvitation?.token ?? '')).toBe(invite.email);
+    expect(await findPasswordResetEmail(db, pendingReset?.token ?? '')).toBe(ana.email);
+  });
+
+  it('refuse a session that is not the named admin’s', async () => {
+    const admin = await addAdmin('admin');
+    await addUser('ana');
+    const other = await openSession('ana');
+    const mixed = { userId: admin.id, sessionId: other.sessionId };
+    expect(await createInvitation(db, mixed, invite)).toBeNull();
+    expect(await createInvitation(db, other, invite)).toBeNull();
+    expect(await auditActions()).toEqual([]);
+  });
+
+  it('keep the pending link when the address or the user stops being eligible', async () => {
+    const admin = await addAdmin('admin');
+    const ana = await addUser('ana');
+    await createInvitation(db, admin.actor, { ...invite, email: 'ben@example.com' });
+    await createPasswordReset(db, admin.actor, ana.id);
+    await addUser('ben');
+    // A bare update, so that only the check at the time of writing can notice it.
+    await db.update(user).set({ active: false }).where(eq(user.id, ana.id));
+    const before = await everything();
+
+    expect(
+      await createInvitation(db, admin.actor, { ...invite, email: 'ben@example.com' })
+    ).toBeNull();
+    expect(await createPasswordReset(db, admin.actor, ana.id)).toBeNull();
+    expect(await everything()).toEqual(before);
+  });
+
+  it('act and leave a record only when something really changes', async () => {
+    const admin = await addAdmin('admin');
+    const ana = await addUser('ana');
+    const headers = await signedInHeaders(ana.email);
+    await db.delete(auditLog);
+
+    expect(await setUserActive(db, admin.actor, ana.id, true)).toBe(false);
+    expect(await setUserRole(db, admin.actor, ana.id, 'editor')).toBe(false);
+    expect(await setUserActive(db, admin.actor, 'nobody', false)).toBe(false);
+    expect((await current(headers))?.user.id).toBe(ana.id);
+    expect(await auditActions()).toEqual([]);
+
+    const twice = [1, 2].map(() => setUserActive(db, admin.actor, ana.id, false));
+    expect((await Promise.all(twice)).filter(Boolean)).toHaveLength(1);
+    expect(await auditActions()).toEqual(['auth.user_deactivated']);
+    const [row] = await db.select().from(user).where(eq(user.id, ana.id));
+    expect(row).toMatchObject({ active: false, credentialVersion: 2 });
+  });
+
+  it.each([
+    [
+      'demoted and promoted again',
+      async (id: string, boss: Actor) => {
+        await setUserRole(db, boss, id, 'editor');
+        await setUserRole(db, boss, id, 'admin');
+      },
+    ],
+    [
+      'deactivated and reactivated',
+      async (id: string, boss: Actor) => {
+        await setUserActive(db, boss, id, false);
+        await setUserActive(db, boss, id, true);
+      },
+    ],
+    [
+      'given a new password',
+      async (id: string, boss: Actor) => {
+        const link = await createPasswordReset(db, boss, id);
+        await redeemPasswordReset(db, { token: link?.token ?? '', password }, hashPassword);
+      },
+    ],
+  ])('end the links of an admin who is %s', async (_case, change) => {
+    const boss = await addAdmin('boss');
+    const admin = await addAdmin('admin');
+    const ana = await addUser('ana');
+    const invited = await createInvitation(db, admin.actor, invite);
+    const reset = await createPasswordReset(db, admin.actor, ana.id);
+    await change(admin.id, boss.actor);
+
+    const [row] = await db.select().from(user).where(eq(user.id, admin.id));
+    expect(row).toMatchObject({ active: true, role: 'admin' });
+    const spent = [
+      await acceptInvitation(db, { token: invited?.token ?? '', password }, hashPassword),
+      await redeemPasswordReset(db, { token: reset?.token ?? '', password }, hashPassword),
+    ];
+    expect(spent).toEqual([null, null]);
+  });
+
+  it('end the resets of a user who is deactivated, even after reactivation', async () => {
+    const admin = await addAdmin('admin');
+    const ana = await addUser('ana');
+    const reset = await createPasswordReset(db, admin.actor, ana.id);
+    await setUserActive(db, admin.actor, ana.id, false);
+    await setUserActive(db, admin.actor, ana.id, true);
+    expect(await findPasswordResetEmail(db, reset?.token ?? '')).toBeNull();
   });
 });
 
 describe('attempt limits', () => {
+  it.each([['198.51.100.1'], [null]])(
+    'let a known browser and a usable link through a saturated network (%s)',
+    async (network) => {
+      const admin = await addAdmin('admin');
+      const ana = await addUser('ana');
+      const reset = await createPasswordReset(db, admin.actor, ana.id);
+      const guess = () =>
+        setPasswordFromLink(
+          { db, secret, network },
+          'password-reset',
+          { token: 'made-up', password: nextPassword },
+          hashPassword
+        );
+      const signInLimit = signInLimits(secret, { email: '', network, deviceId: null }).slice(0, 1);
+      for (let index = 0; index < 31; index += 1) await reserveAttempt(db, signInLimit);
+      for (let index = 0; index < 20; index += 1)
+        expect(await guess()).toEqual({ kind: 'invalid' });
+      expect(await guess()).toEqual({ kind: 'limited' });
+      expect((await attempt(ana.email, password, network)).kind).toBe('limited');
+
+      expect((await attempt(ana.email, password, network, 'known')).kind).toBe('signed-in');
+      const saved = await setPasswordFromLink(
+        { db, secret, network },
+        'password-reset',
+        { token: reset?.token ?? '', password: nextPassword },
+        hashPassword
+      );
+      expect(saved).toEqual({ kind: 'saved', email: ana.email });
+      // Requests without an address never use up a real network's attempts, or the reverse.
+      const elsewhere = network ? null : '198.51.100.1';
+      expect((await attempt(ana.email, nextPassword, elsewhere)).kind).toBe('signed-in');
+    }
+  );
+
+  it('still limit a known browser and a usable link on their own counters', async () => {
+    const { email } = await addUser('ana');
+    for (let index = 0; index < 10; index += 1) await attempt(email, 'wrong', null, 'known');
+    expect((await attempt(email, password, null, 'known')).kind).toBe('limited');
+    expect(linkLimits(secret, { tokenHash: 'x', network: null })).toMatchObject([{ max: 10 }]);
+  });
+
+  it('stop writing to a full counter, and still remove expired rows', async () => {
+    const { email } = await addUser('ana');
+    const stale = { count: 1, resetAt: new Date(Date.now() - 1000) };
+    for (let index = 0; index < 9; index += 1) await attempt(email, 'wrong');
+    const counters = () =>
+      db
+        .select()
+        .from(authRateLimit)
+        .orderBy(authRateLimit.key)
+        .where(ne(authRateLimit.key, 'old'));
+    // The network counter is not full yet, so fill it: then nothing at all is left to write.
+    for (let index = 0; index < 30; index += 1) await attempt(email, 'wrong');
+    const full = await counters();
+    await db.insert(authRateLimit).values({ key: 'old', ...stale });
+
+    expect((await attempt(email)).kind).toBe('limited');
+    expect(await counters()).toEqual(full);
+    expect(await db.select().from(authRateLimit)).toEqual(expect.arrayContaining(full));
+    expect(await db.select().from(authRateLimit)).toHaveLength(full.length);
+    // One for the full pair counter and one for the full network counter.
+    expect((await auditActions()).filter((a) => a === 'auth.sign_in_limited')).toHaveLength(2);
+  });
+
+  it('refund only in the window that counted the attempt', async () => {
+    const limits = [{ key: 'window', max: 5 }];
+    const start = Date.now();
+    const first = await reserveAttempt(db, limits, start);
+    const later = start + 15 * 60 * 1000;
+    const second = await reserveAttempt(db, limits, later);
+    const count = async () => (await db.select().from(authRateLimit))[0].count;
+
+    await refundAttempt(db, first.allowed ? first.reservations : []);
+    expect(await count()).toBe(1);
+    await refundAttempt(db, second.allowed ? second.reservations : []);
+    expect(await count()).toBe(0);
+  });
+
   it('admits exactly the maximum under parallel requests', async () => {
     const results = await Promise.all(
       Array.from({ length: 12 }, () => reserveAttempt(db, [{ key: 'burst', max: 5 }]))
@@ -409,11 +711,7 @@ describe('attempt limits', () => {
     for (let index = 0; index < 41; index += 1) await reserveAttempt(db, accountLimit);
 
     expect((await attempt(email)).kind).toBe('limited');
-    const known = await signIn(
-      { db, secret, origin, headers: new Headers(), network: '192.0.2.4', deviceId: 'known' },
-      { email, password }
-    );
-    expect(known.kind).toBe('signed-in');
+    expect((await attempt(email, password, '192.0.2.4', 'known')).kind).toBe('signed-in');
   });
 
   it('reopens after the window, refunds successes and purges old rows', async () => {
@@ -422,8 +720,8 @@ describe('attempt limits', () => {
     expect((await reserveAttempt(db, limits, start)).allowed).toBe(true);
     expect((await reserveAttempt(db, limits, start)).allowed).toBe(false);
     const later = start + 15 * 60 * 1000;
-    expect((await reserveAttempt(db, limits, later)).allowed).toBe(true);
-    await refundAttempt(db, limits);
+    const reopened = await reserveAttempt(db, limits, later);
+    await refundAttempt(db, reopened.allowed ? reopened.reservations : []);
     expect((await reserveAttempt(db, limits, later)).allowed).toBe(true);
 
     await purgeExpiredLimits(db, later);
@@ -438,7 +736,7 @@ describe('attempt limits', () => {
     expect(clientNetwork('2001:db8::1')).toBe('2001:db8:0:0');
     expect(clientNetwork('::ffff:192.0.2.1')).toBe('192.0.2.1');
     expect(clientNetwork('192.0.2.1')).toBe('192.0.2.1');
-    expect(clientNetwork(null)).toBe('unknown');
+    expect(clientNetwork(null)).toBeNull();
   });
 });
 

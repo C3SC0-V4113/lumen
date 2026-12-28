@@ -2,7 +2,7 @@ import { ActionError, type ActionAPIContext } from 'astro:actions';
 
 import { verifyCsrfToken, type CsrfPurpose } from '@/features/auth/server/csrf';
 import { clientNetwork } from '@/features/auth/server/rate-limit';
-import { authEnvironment, getCurrentUser, logAuthFailure } from '@/features/auth/server/request';
+import { authEnvironment, getCurrentSession, logAuthFailure } from '@/features/auth/server/request';
 
 /** Astro checks the origin of form posts only. Auth actions require it on every request. */
 function requireSameOrigin(context: ActionAPIContext) {
@@ -32,12 +32,16 @@ export function requireCsrf(
   }
 }
 
-/** Admin-only actions. The permission matrix will replace the role comparison. */
+/**
+ * Admin-only actions. The permission matrix will replace the role comparison. This refuses early
+ * with the right code; the returned actor must also reach the write, which checks it again inside
+ * the transaction (`claimAsAdmin`).
+ */
 export async function requireAdmin(context: ActionAPIContext) {
-  const user = await getCurrentUser(context);
-  if (!user) throw new ActionError({ code: 'UNAUTHORIZED' });
-  if (user.role !== 'admin') throw new ActionError({ code: 'FORBIDDEN' });
-  return user;
+  const current = await getCurrentSession(context);
+  if (!current) throw new ActionError({ code: 'UNAUTHORIZED' });
+  if (current.user.role !== 'admin') throw new ActionError({ code: 'FORBIDDEN' });
+  return current.actor;
 }
 
 /** Lets intended refusals through and turns everything else into a generic, logged 500. */

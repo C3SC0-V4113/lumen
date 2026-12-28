@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { relations, sql } from 'drizzle-orm';
 import {
   check,
   index,
@@ -536,7 +536,7 @@ export const user = sqliteTable(
     role: enumText('role', 'userRole').notNull(),
     teamMemberId: text('team_member_id').references(() => teamMember.id, { onDelete: 'set null' }),
     active: integer('active', { mode: 'boolean' }).notNull().default(true),
-    /** Bumped by a password reset or deactivation; sessions carrying an older value are void. */
+    /** Raised by a password reset and by every role or activation change. Voids sessions and links. */
     credentialVersion: integer('credential_version').notNull().default(1),
     createdAt: ms('created_at').notNull(),
     updatedAt: ms('updated_at').notNull(),
@@ -619,16 +619,21 @@ export const invitation = sqliteTable(
     teamMemberId: text('team_member_id').references(() => teamMember.id, { onDelete: 'set null' }),
     /** Null only for links created by the operator script. */
     createdBy: text('created_by').references(() => user.id, { onDelete: 'cascade' }),
+    /** The creator's credential version at that moment. The link dies when it changes. */
+    issuerVersion: integer('issuer_version'),
     createdAt: ms('created_at').notNull(),
     expiresAt: ms('expires_at').notNull(),
     usedAt: ms('used_at'),
     revokedAt: ms('revoked_at'),
-    claimId: text('claim_id'),
+    claimId: text('claim_id').unique(),
   },
   (t) => [
     enumCheck('invitation_role_check', t.role, 'userRole'),
     check('invitation_email_normalized_check', sql`email = lower(trim(email))`),
+    check('invitation_issuer_version_check', sql`(created_by IS NULL) = (issuer_version IS NULL)`),
     index('invitation_email_idx').on(t.email),
+    index('invitation_created_by_idx').on(t.createdBy),
+    index('invitation_team_member_idx').on(t.teamMemberId),
     index('invitation_expires_idx').on(t.expiresAt),
   ]
 );
@@ -643,14 +648,18 @@ export const passwordReset = sqliteTable(
     createdBy: text('created_by')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
+    /** The credential versions of the creator and of the user when the link was made. */
+    issuerVersion: integer('issuer_version').notNull(),
+    targetVersion: integer('target_version').notNull(),
     createdAt: ms('created_at').notNull(),
     expiresAt: ms('expires_at').notNull(),
     usedAt: ms('used_at'),
     revokedAt: ms('revoked_at'),
-    claimId: text('claim_id'),
+    claimId: text('claim_id').unique(),
   },
   (t) => [
     index('password_reset_user_idx').on(t.userId),
+    index('password_reset_created_by_idx').on(t.createdBy),
     index('password_reset_expires_idx').on(t.expiresAt),
   ]
 );
@@ -665,3 +674,12 @@ export const authRateLimit = sqliteTable(
   },
   (t) => [index('auth_rate_limit_reset_idx').on(t.resetAt)]
 );
+
+/** Better Auth reads a user with its accounts, and a session with its user, in one query each. */
+export const userRelations = relations(user, ({ many }) => ({ accounts: many(account) }));
+export const accountRelations = relations(account, ({ one }) => ({
+  user: one(user, { fields: [account.userId], references: [user.id] }),
+}));
+export const sessionRelations = relations(session, ({ one }) => ({
+  user: one(user, { fields: [session.userId], references: [user.id] }),
+}));

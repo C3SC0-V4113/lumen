@@ -35,6 +35,7 @@ export async function createLocalD1() {
   }
 
   return {
+    d1: proxy.env.DB,
     db: getDb(proxy.env.DB),
     dispose: async () => {
       await proxy.dispose();

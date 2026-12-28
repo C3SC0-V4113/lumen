@@ -16,12 +16,23 @@ interface SignInOptions {
   secret: string;
   origin: string;
   headers: Headers;
-  network: string;
+  network: string | null;
   deviceId: string | null;
 }
 
 type SignInOutcome =
   { kind: 'signed-in'; setCookies: string[] } | { kind: 'rejected' } | { kind: 'limited' };
+
+async function purgeExpired(db: Db) {
+  await Promise.all([
+    purgeExpiredLimits(db),
+    db.run(
+      sql`DELETE FROM session WHERE id IN (
+        SELECT id FROM session WHERE expires_at <= ${Date.now()} LIMIT ${PURGE_BATCH}
+      )`
+    ),
+  ]);
+}
 
 export async function signIn(
   { db, secret, origin, headers, network, deviceId }: SignInOptions,
@@ -46,17 +57,12 @@ export async function signIn(
       entityId: account?.id ?? 'unknown',
     });
 
+  await purgeExpired(db);
   if (!reserved.allowed) {
     // One row per window: a flood must not grow the audit log.
     if (reserved.firstRefusal) await audit('auth.sign_in_limited');
     return { kind: 'limited' };
   }
-  await purgeExpiredLimits(db);
-  await db.run(
-    sql`DELETE FROM session WHERE id IN (
-      SELECT id FROM session WHERE expires_at <= ${Date.now()} LIMIT ${PURGE_BATCH}
-    )`
-  );
 
   const auth = createAuth({
     db,
@@ -79,6 +85,6 @@ export async function signIn(
     return { kind: 'rejected' };
   }
   await audit('auth.sign_in');
-  await refundAttempt(db, limits);
+  await refundAttempt(db, reserved.reservations);
   return { kind: 'signed-in', setCookies };
 }

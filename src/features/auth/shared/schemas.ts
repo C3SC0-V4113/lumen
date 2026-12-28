@@ -23,10 +23,13 @@ const newPassword = z
   .max(PASSWORD_MAX_LENGTH, message('auth.error.passwordLong'));
 
 const csrf = z.string().min(1).max(256);
+/** The language of the page that sent the form: actions run outside the localized routes. */
+const locale = z.enum(locales).default('en');
 const linkToken = z.string().min(1).max(128);
 
 export const signInSchema = z.object({
   csrf,
+  locale,
   email,
   // Length rules belong to new passwords. Here only the upper bound matters, to limit hashing.
   password: z
@@ -35,9 +38,12 @@ export const signInSchema = z.object({
     .max(PASSWORD_MAX_LENGTH, message('auth.error.passwordLong')),
 });
 
+export const signOutSchema = z.object({ locale });
+
 export const newPasswordSchema = z
   .object({
     csrf,
+    locale,
     token: linkToken,
     password: newPassword,
     confirmPassword: z.string({ error: message('auth.error.passwordMismatch') }).max(1024),
@@ -52,12 +58,12 @@ export const createInvitationSchema = z.object({
   name: z.string().trim().min(1).max(120),
   role: z.enum(userRoles),
   teamMemberId: z.string().min(1).max(64).optional(),
-  locale: z.enum(locales).default('en'),
+  locale,
 });
 
 export const createPasswordResetSchema = z.object({
   userId: z.string().min(1).max(64),
-  locale: z.enum(locales).default('en'),
+  locale,
 });
 
 export type SignInInput = z.infer<typeof signInSchema>;

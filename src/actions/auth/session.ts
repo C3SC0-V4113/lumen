@@ -1,23 +1,14 @@
 import { ActionError, defineAction } from 'astro:actions';
 
-import { auditEntry } from '@/features/auth/server/audit';
-import { createAuth } from '@/features/auth/server/auth';
-import { applySetCookies, getCurrentUser } from '@/features/auth/server/request';
+import { cookieName } from '@/features/auth/server/cookies';
+import { applySetCookies } from '@/features/auth/server/request';
+import { endSession } from '@/features/auth/server/session';
 import { signIn as signInWithPassword } from '@/features/auth/server/sign-in';
 import { trustDevice, trustedDeviceId } from '@/features/auth/server/trusted-device';
-import { signInSchema } from '@/features/auth/shared/schemas';
-import { getLocaleFromUrl, getLocalizedPath } from '@/i18n';
+import { signInSchema, signOutSchema } from '@/features/auth/shared/schemas';
+import { getLocalizedPath } from '@/i18n';
 
 import { guarded, requireCsrf, requireEnvironment } from './guards';
-
-import type { ActionAPIContext } from 'astro:actions';
-
-/** Client calls go to `/_actions/…`, so the language comes from the page that sent the form. */
-export function pageLocale(context: ActionAPIContext) {
-  const referer = context.request.headers.get('referer');
-  const page = referer && URL.canParse(referer) ? new URL(referer) : context.url;
-  return getLocaleFromUrl(page.pathname);
-}
 
 export const signIn = defineAction({
   accept: 'form',
@@ -39,29 +30,25 @@ export const signIn = defineAction({
       if (outcome.kind === 'rejected') throw new ActionError({ code: 'UNAUTHORIZED' });
       applySetCookies(context.cookies, outcome.setCookies);
       trustDevice(context.cookies, secret, input.email, secure);
-      return { location: getLocalizedPath('/cms', pageLocale(context)) };
+      return { location: getLocalizedPath('/cms', input.locale) };
     }),
 });
 
 export const signOut = defineAction({
   accept: 'form',
-  handler: (_input, context) =>
+  input: signOutSchema,
+  handler: ({ locale }, context) =>
     guarded('sign-out', async () => {
       const environment = requireEnvironment(context);
-      const user = await getCurrentUser(context);
-      const { headers } = await createAuth(environment).api.signOut({
-        headers: context.request.headers,
-        returnHeaders: true,
+      await endSession(environment, context.request.headers);
+      // Only now: if D1 failed, the session is still open and the browser must not forget it.
+      const { secure } = environment;
+      context.cookies.delete(cookieName('session', secure), {
+        httpOnly: true,
+        secure,
+        sameSite: 'lax',
+        path: '/',
       });
-      applySetCookies(context.cookies, headers.getSetCookie());
-      if (user) {
-        await auditEntry(environment.db, {
-          action: 'auth.sign_out',
-          actorId: user.id,
-          entityType: 'user',
-          entityId: user.id,
-        });
-      }
-      return { location: getLocalizedPath('/cms/login', pageLocale(context)) };
+      return { location: getLocalizedPath('/cms/login', locale) };
     }),
 });

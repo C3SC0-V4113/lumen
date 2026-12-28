@@ -32,21 +32,26 @@ export function applySetCookies(cookies: RequestContext['cookies'], setCookies: 
 }
 
 /**
- * The signed-in user, or null. Any failure reads as signed out. Call it before the response
- * starts, because it may renew the session cookie.
+ * The live session behind the request, or null. Any failure reads as signed out. Call it before the
+ * response starts, because it may renew the session cookie.
  */
-export async function getCurrentUser(context: RequestContext): Promise<CurrentUser | null> {
+export async function getCurrentSession(context: RequestContext) {
   try {
     const environment = authEnvironment(context.url);
     if (!environment) return null;
     const current = await readSession(environment, context.request.headers);
     if (!current) return null;
     applySetCookies(context.cookies, current.setCookies);
-    return current.user;
+    return { user: current.user, actor: current.actor };
   } catch (error) {
     logAuthFailure('session lookup', error);
     return null;
   }
+}
+
+/** The signed-in user, or null, for pages that only need to know who it is. */
+export async function getCurrentUser(context: RequestContext): Promise<CurrentUser | null> {
+  return (await getCurrentSession(context))?.user ?? null;
 }
 
 /** Logs the kind of failure only: messages from the database layer can include parameters. */

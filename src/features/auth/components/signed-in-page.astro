@@ -18,6 +18,7 @@ const { lang, page } = Astro.props;
 <!-- Stands in for the CMS shell, which replaces this page. -->
 <AuthPage lang={lang} title="auth.home.title" description="auth.home.placeholder">
   <form method="POST" action={page.signOutAction} class="flex flex-col gap-5">
+    <input type="hidden" name="locale" value={lang} />
     {page.error && <FormAlert lang={lang} message={page.error} />}
     <p class="text-sm break-words">
       {t(lang, 'auth.home.signedInAs')} <strong>{page.name}</strong>

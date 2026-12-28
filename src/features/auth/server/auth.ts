@@ -74,6 +74,8 @@ export function createAuth({ db, secret, origin, credentialVersion }: AuthOption
     advanced: {
       cookiePrefix: 'lumen',
       useSecureCookies: false,
+      // With separate queries, only an existing account would cost a second one at sign-in.
+      database: { joins: true },
       ipAddress: { disableIpTracking: true },
       defaultCookieAttributes: { httpOnly: true, secure, sameSite: 'lax', path: '/' },
       cookies: { session_token: { name: cookieName('session', secure) } },

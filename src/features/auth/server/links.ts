@@ -1,9 +1,10 @@
-import { and, eq, exists, gt, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, eq, exists, gt, isNull, lt, ne, notExists, or, sql, type SQL } from 'drizzle-orm';
 
 import { account, auditLog, invitation, passwordReset, session, user } from '@/db/schema';
 
-import { auditEntry } from './audit';
+import { auditEntry, claimAsAdmin, claimedBy, value, type Actor } from './audit';
 import { hashLinkToken, randomToken } from './crypto';
+import { linkLimits, purgeExpiredLimits, reserveAttempt } from './rate-limit';
 
 import type { CreateInvitationInput } from '../shared/schemas';
 import type { Db } from '@/db';
@@ -13,21 +14,25 @@ export const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000;
 /** Spent links are kept for a month after they expire; the audit log is the lasting record. */
 const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
-/** A bound constant in the column list of an `INSERT … SELECT`. */
-const value = (constant: string | number | null) => sql`${constant}`;
-
 type HashPassword = (password: string) => Promise<string>;
 
-/** A link dies with its creator's access: a removed admin may still know the URLs they copied. */
-function createdByActiveAdmin(
-  db: Db,
-  column: typeof invitation.createdBy | typeof passwordReset.createdBy
-) {
+/**
+ * A link dies with its creator's access: a removed admin may still know the URLs they copied. The
+ * version makes that permanent, because it never returns to the value the link was made with.
+ */
+function createdByCurrentAdmin(db: Db, link: typeof invitation | typeof passwordReset) {
   return exists(
     db
       .select({ one: sql`1` })
       .from(user)
-      .where(and(eq(user.id, column), eq(user.active, true), eq(user.role, 'admin')))
+      .where(
+        and(
+          eq(user.id, link.createdBy),
+          eq(user.credentialVersion, link.issuerVersion),
+          eq(user.active, true),
+          eq(user.role, 'admin')
+        )
+      )
   );
 }
 
@@ -37,7 +42,7 @@ function usableInvitation(db: Db, tokenHash: string, now: number) {
     isNull(invitation.usedAt),
     isNull(invitation.revokedAt),
     gt(invitation.expiresAt, new Date(now)),
-    or(isNull(invitation.createdBy), createdByActiveAdmin(db, invitation.createdBy))
+    or(isNull(invitation.createdBy), createdByCurrentAdmin(db, invitation))
   );
 }
 
@@ -47,120 +52,177 @@ function usablePasswordReset(db: Db, tokenHash: string, now: number) {
     isNull(passwordReset.usedAt),
     isNull(passwordReset.revokedAt),
     gt(passwordReset.expiresAt, new Date(now)),
-    createdByActiveAdmin(db, passwordReset.createdBy),
+    createdByCurrentAdmin(db, passwordReset),
     exists(
       db
         .select({ one: sql`1` })
         .from(user)
-        .where(and(eq(user.id, passwordReset.userId), eq(user.active, true)))
+        .where(
+          and(
+            eq(user.id, passwordReset.userId),
+            eq(user.credentialVersion, passwordReset.targetVersion),
+            eq(user.active, true)
+          )
+        )
     )
   );
 }
 
-/** The statements that replace any pending invitation for the address with a new one. */
-export function invitationStatements(
+type InvitationValues = Omit<CreateInvitationInput, 'locale'>;
+
+const versionOf = (id: SQL | typeof auditLog.actorId) =>
+  sql`(SELECT credential_version FROM user WHERE user.id = ${id})`;
+
+/**
+ * The statements after the claim: the new link, then the end of the ones it replaces. They act only
+ * if the claim's audit row exists, and the link takes its creator from that row.
+ */
+function invitationStatements(
   db: Db,
-  input: Omit<CreateInvitationInput, 'locale'>,
-  { createdBy, token, now }: { createdBy: string | null; token: string; now: number }
+  input: InvitationValues,
+  claim: { id: string; granted: SQL },
+  { id, token, now }: { id: string; token: string; now: number }
 ) {
-  const id = crypto.randomUUID();
   return [
-    db.delete(invitation).where(lt(invitation.expiresAt, new Date(now - RETENTION_MS))),
+    db.insert(invitation).select(
+      db
+        .select({
+          id: value(id).as('id'),
+          tokenHash: value(hashLinkToken('invitation', token)).as('token_hash'),
+          email: value(input.email).as('email'),
+          name: value(input.name).as('name'),
+          role: value(input.role).as('role'),
+          teamMemberId: value(input.teamMemberId ?? null).as('team_member_id'),
+          createdBy: auditLog.actorId,
+          issuerVersion: versionOf(auditLog.actorId).as('issuer_version'),
+          createdAt: value(now).as('created_at'),
+          expiresAt: value(now + INVITATION_TTL_MS).as('expires_at'),
+          usedAt: value(null).as('used_at'),
+          revokedAt: value(null).as('revoked_at'),
+          claimId: value(null).as('claim_id'),
+        })
+        .from(auditLog)
+        .where(eq(auditLog.id, claim.id))
+    ),
     db
       .update(invitation)
       .set({ revokedAt: new Date(now) })
       .where(
         and(
           eq(invitation.email, input.email),
+          ne(invitation.id, id),
           isNull(invitation.usedAt),
-          isNull(invitation.revokedAt)
+          isNull(invitation.revokedAt),
+          claim.granted
         )
       ),
-    db.insert(invitation).values({
-      id,
-      tokenHash: hashLinkToken('invitation', token),
-      email: input.email,
-      name: input.name,
-      role: input.role,
-      teamMemberId: input.teamMemberId ?? null,
-      createdBy,
-      createdAt: new Date(now),
-      expiresAt: new Date(now + INVITATION_TTL_MS),
-    }),
+    db.delete(invitation).where(lt(invitation.expiresAt, new Date(now - RETENTION_MS))),
+  ] as const;
+}
+
+/** An invitation nobody signed in for: whoever can run the SQL already controls the database. */
+export function operatorInvitationStatements(
+  db: Db,
+  input: InvitationValues,
+  { token, now }: { token: string; now: number }
+) {
+  const id = crypto.randomUUID();
+  const auditId = crypto.randomUUID();
+  return [
     auditEntry(db, {
+      id: auditId,
       action: 'auth.invitation_created',
-      actorId: createdBy,
+      actorId: null,
       entityType: 'invitation',
       entityId: id,
       now,
     }),
+    ...invitationStatements(db, input, claimedBy(db, auditId), { id, token, now }),
   ] as const;
 }
 
-/** Returns the token once; only its hash is stored. Null when the address already has an account. */
+/**
+ * Returns the token once; only its hash is stored. Null, with nothing changed, when the address
+ * already has an account or the actor is no longer a signed-in admin at the moment of writing.
+ */
 export async function createInvitation(
   db: Db,
-  input: Omit<CreateInvitationInput, 'locale'>,
-  createdBy: string,
+  actor: Actor,
+  input: InvitationValues,
   now = Date.now()
 ) {
-  const [existing] = await db
-    .select({ id: user.id })
-    .from(user)
-    .where(eq(user.email, input.email))
-    .limit(1);
-  // An account created after this read is caught by the unique email when the link is used.
-  if (existing) return null;
   const token = randomToken();
-  await db.batch(invitationStatements(db, input, { createdBy, token, now }));
+  const id = crypto.randomUUID();
+  const claim = claimAsAdmin(
+    db,
+    actor,
+    { action: 'auth.invitation_created', entityType: 'invitation', entityId: id, now },
+    notExists(
+      db
+        .select({ one: sql`1` })
+        .from(user)
+        .where(eq(user.email, input.email))
+    )
+  );
+  const [claimed] = await db.batch([
+    claim.statement,
+    ...invitationStatements(db, input, claim, { id, token, now }),
+  ]);
+  if (claimed.length === 0) return null;
   return { token, expiresAt: new Date(now + INVITATION_TTL_MS) };
 }
 
-/** Null when the user does not exist or is not active. */
-export async function createPasswordReset(
-  db: Db,
-  userId: string,
-  createdBy: string,
-  now = Date.now()
-) {
-  const [target] = await db
-    .select({ id: user.id })
-    .from(user)
-    .where(and(eq(user.id, userId), eq(user.active, true)))
-    .limit(1);
-  if (!target) return null;
+/** Null, with nothing changed, when the user is not active or the actor lost access. */
+export async function createPasswordReset(db: Db, actor: Actor, userId: string, now = Date.now()) {
   const token = randomToken();
   const id = crypto.randomUUID();
-  const expiresAt = new Date(now + PASSWORD_RESET_TTL_MS);
-  await db.batch([
-    db.delete(passwordReset).where(lt(passwordReset.expiresAt, new Date(now - RETENTION_MS))),
+  const claim = claimAsAdmin(
+    db,
+    actor,
+    { action: 'auth.password_reset_created', entityType: 'password_reset', entityId: id, now },
+    exists(
+      db
+        .select({ one: sql`1` })
+        .from(user)
+        .where(and(eq(user.id, userId), eq(user.active, true)))
+    )
+  );
+  const [claimed] = await db.batch([
+    claim.statement,
+    db.insert(passwordReset).select(
+      db
+        .select({
+          id: value(id).as('id'),
+          tokenHash: value(hashLinkToken('password_reset', token)).as('token_hash'),
+          userId: value(userId).as('user_id'),
+          createdBy: auditLog.actorId,
+          issuerVersion: versionOf(auditLog.actorId).as('issuer_version'),
+          targetVersion: versionOf(value(userId)).as('target_version'),
+          createdAt: value(now).as('created_at'),
+          expiresAt: value(now + PASSWORD_RESET_TTL_MS).as('expires_at'),
+          usedAt: value(null).as('used_at'),
+          revokedAt: value(null).as('revoked_at'),
+          claimId: value(null).as('claim_id'),
+        })
+        .from(auditLog)
+        .where(eq(auditLog.id, claim.id))
+    ),
     db
       .update(passwordReset)
       .set({ revokedAt: new Date(now) })
       .where(
         and(
           eq(passwordReset.userId, userId),
+          ne(passwordReset.id, id),
           isNull(passwordReset.usedAt),
-          isNull(passwordReset.revokedAt)
+          isNull(passwordReset.revokedAt),
+          claim.granted
         )
       ),
-    db.insert(passwordReset).values({
-      id,
-      tokenHash: hashLinkToken('password_reset', token),
-      userId,
-      createdBy,
-      createdAt: new Date(now),
-      expiresAt,
-    }),
-    auditEntry(db, {
-      action: 'auth.password_reset_created',
-      actorId: createdBy,
-      entityType: 'password_reset',
-      entityId: id,
-      now,
-    }),
+    db.delete(passwordReset).where(lt(passwordReset.expiresAt, new Date(now - RETENTION_MS))),
   ]);
-  return { token, expiresAt };
+  if (claimed.length === 0) return null;
+  return { token, expiresAt: new Date(now + PASSWORD_RESET_TTL_MS) };
 }
 
 /** The address an unused link belongs to. Reading it never spends the link. */
@@ -329,4 +391,35 @@ export async function redeemPasswordReset(
 function isUniqueViolation(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
   return error.message.includes('UNIQUE constraint failed') || isUniqueViolation(error.cause);
+}
+
+type LinkOutcome = { kind: 'saved'; email: string } | { kind: 'invalid' } | { kind: 'limited' };
+
+const purposes = {
+  invitation: { hash: 'invitation', find: findInvitationEmail, spend: acceptInvitation },
+  'password-reset': {
+    hash: 'password_reset',
+    find: findPasswordResetEmail,
+    spend: redeemPasswordReset,
+  },
+} as const;
+
+/**
+ * Sets a password through a link, within the attempt limits. The link is looked up first, because
+ * a usable one must keep working while others on the same network are being refused.
+ */
+export async function setPasswordFromLink(
+  { db, secret, network }: { db: Db; secret: string; network: string | null },
+  purpose: keyof typeof purposes,
+  input: { token: string; password: string },
+  hashPassword: HashPassword
+): Promise<LinkOutcome> {
+  const { hash, find, spend } = purposes[purpose];
+  const usable = await find(db, input.token);
+  const tokenHash = usable ? hashLinkToken(hash, input.token) : null;
+  const reserved = await reserveAttempt(db, linkLimits(secret, { tokenHash, network }));
+  await purgeExpiredLimits(db);
+  if (!reserved.allowed) return { kind: 'limited' };
+  const email = usable ? await spend(db, input, hashPassword) : null;
+  return email ? { kind: 'saved', email } : { kind: 'invalid' };
 }
