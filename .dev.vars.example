@@ -1,0 +1,2 @@
+# Secrets for local development live in .dev.vars, which Git ignores.
+# `pnpm run auth:secret` creates it with a random BETTER_AUTH_SECRET (at least 32 characters).
