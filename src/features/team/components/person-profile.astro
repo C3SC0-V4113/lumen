@@ -62,7 +62,7 @@ const eyebrow = [t(lang, disciplineKeys[member.discipline]), member.city]
         <div class="relative mx-auto max-w-48 md:max-w-sm lg:sticky lg:top-8">
           <TeamAvatar initials={getInitials(member.name)} />
           {member.badge && (
-            <div class="absolute right-3 bottom-3 left-3 flex overflow-hidden">
+            <div class="absolute right-3 bottom-3 left-3 flex *:h-auto *:min-w-0 *:shrink *:py-1 *:text-center *:whitespace-normal">
               <Badge lang={memberLang}>{member.badge}</Badge>
             </div>
           )}
