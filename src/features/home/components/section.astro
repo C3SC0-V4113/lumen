@@ -4,6 +4,7 @@ import { ArrowRight } from 'lucide-react';
 import Hero from './hero.astro';
 import { TeamAvatar } from './team-avatar';
 import RichText from '../../../components/common/rich-text.astro';
+import { buttonVariants } from '../../../components/ui/button';
 import { getLocalizedPath, t, type Locale } from '../../../i18n';
 import { sectionColorClasses } from '../shared/section-colors';
 
@@ -40,7 +41,7 @@ const items = section.items;
         <div class="mx-auto flex max-w-4xl flex-col items-start gap-6 rounded-3xl border border-border bg-card p-8 md:flex-row md:items-center md:justify-between md:p-12">
           <h2 class="text-4xl md:max-w-xl md:text-5xl">{title}</h2>
           <a
-            class="shrink-0 rounded-lg bg-primary px-5 py-3 font-semibold text-primary-foreground"
+            class:list={[buttonVariants({ variant: 'default', size: 'touch' }), 'shrink-0']}
             href={getLocalizedPath('/jobs', lang)}
           >
             {t(lang, 'home.seeOpenRoles')}

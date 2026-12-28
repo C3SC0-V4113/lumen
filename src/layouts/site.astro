@@ -7,6 +7,7 @@ import { FlashToast } from '../components/common/flash-toast';
 import Logo from '../components/common/logo.astro';
 import Prefs from '../components/common/prefs';
 import { SiteNav } from '../components/common/site-nav';
+import { buttonVariants } from '../components/ui/button';
 import { t, getLocalizedPath, type Locale } from '../i18n';
 
 interface Props {
@@ -76,7 +77,7 @@ const spanish = new URL(getLocalizedPath(Astro.url.pathname, 'es'), SITE_URL).to
         <Prefs client:load lang={lang} surface="site" />
         <a
           href={getLocalizedPath('/driftlight', lang) + '#wishlist'}
-          class="hidden rounded-lg bg-lamp px-4 py-2 text-sm font-semibold text-lamp-foreground md:inline-flex"
+          class:list={[buttonVariants({ variant: 'lamp', size: 'touch' }), 'max-md:hidden']}
         >
           {t(lang, 'home.wishlist')}
         </a>

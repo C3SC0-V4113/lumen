@@ -1,6 +1,7 @@
 ---
 import { BeaconControl } from './beacon-control';
 import RichText from '../../../components/common/rich-text.astro';
+import { buttonVariants } from '../../../components/ui/button';
 import { t, type Locale } from '../../../i18n';
 
 import type { HomeSection } from '../shared/section-colors';
@@ -94,15 +95,12 @@ const { section, lang, fallbackNotice = false, staleNotice = false } = Astro.pro
       <div class="flex flex-wrap gap-3">
         <a
           id="wishlist"
-          class="rounded-lg bg-lamp px-5 py-3 font-semibold text-lamp-foreground"
+          class={buttonVariants({ variant: 'lamp', size: 'touch' })}
           href="#wishlist"
         >
           {t(lang, 'home.wishlist')}
         </a>
-        <a
-          class="rounded-lg border border-border bg-background/50 px-5 py-3 font-semibold"
-          href="#about"
-        >
+        <a class={buttonVariants({ variant: 'outline', size: 'touch' })} href="#about">
           {t(lang, 'home.demo')}
         </a>
       </div>
