@@ -1,4 +1,4 @@
-import type { Locale } from '../../../i18n';
+import { formatDate } from '../../../i18n/date';
 
 export type ApplyTarget =
   { kind: 'link'; href: string } | { kind: 'email'; href: string; address: string };
@@ -24,12 +24,7 @@ export function getApplyTarget(value: string): ApplyTarget | null {
   return null;
 }
 
-/** Dates are shown in UTC so the same deadline reads the same for every visitor. */
-export function formatDeadline(value: number, lang: Locale): string {
-  return new Intl.DateTimeFormat(lang, { dateStyle: 'long', timeZone: 'UTC' }).format(
-    new Date(value)
-  );
-}
+export const formatDeadline = formatDate;
 
 export const jobStatusKeys = {
   open: 'jobs.status.open',
