@@ -38,7 +38,7 @@ const status = job.status as keyof typeof jobStatusKeys;
   })}
 >
   <div class="px-5 py-8 md:px-8">
-    <div class="mx-auto flex max-w-3xl flex-col gap-10">
+    <div class="mx-auto flex max-w-7xl flex-col gap-10">
       <div class="flex flex-col gap-4">
         <Breadcrumb aria-label={t(lang, 'jobs.nav')}>
           <BreadcrumbList>
@@ -74,11 +74,9 @@ const status = job.status as keyof typeof jobStatusKeys;
         <p class="text-xl text-muted-foreground" lang={localized}>
           {job.locationLabel}
         </p>
-        {status === 'open' && (
+        {status === 'open' && view.showDeadline && job.closesAt !== null && (
           <p class="text-muted-foreground">
-            {job.closesAt === null
-              ? t(lang, 'jobs.noDeadline')
-              : tf(lang, 'jobs.closesOn', { date: formatDeadline(job.closesAt, lang) })}
+            {tf(lang, 'jobs.closesOn', { date: formatDeadline(job.closesAt, lang) })}
           </p>
         )}
       </header>

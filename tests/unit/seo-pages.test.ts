@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatDeadline, getApplyTarget, parseJobSlug } from '@/features/jobs/shared/apply';
+import {
+  formatDeadline,
+  getApplyTarget,
+  isDeadlineVisible,
+  parseJobSlug,
+} from '@/features/jobs/shared/apply';
 import { isEmbargoed, richTextParagraphs } from '@/features/press-kit/shared/embargo';
 import { contentLang, getContentNotices } from '@/i18n/content';
 import { buildRobotsTxt, buildSitemap, escapeXml } from '@/lib/seo';
@@ -33,9 +38,10 @@ describe('sitemap and robots', () => {
     expect(xml).toContain('&amp;');
   });
 
-  it('allows indexing only in production and always excludes the CMS', () => {
+  it('allows indexing only in production and never names the CMS', () => {
     const production = buildRobotsTxt('production', 'https://lumen.example');
-    expect(production).toContain('Disallow: /cms');
+    expect(production).not.toContain('/cms');
+    expect(production).toContain('Allow: /');
     expect(production).toContain('Sitemap: https://lumen.example/sitemap.xml');
     for (const env of ['staging', 'local']) {
       expect(buildRobotsTxt(env, 'https://x.example')).toBe('User-agent: *\nDisallow: /\n');
@@ -76,6 +82,16 @@ describe('job helpers', () => {
   it('formats deadlines in UTC per language', () => {
     expect(formatDeadline(Date.UTC(2026, 10, 30, 23, 59), 'en')).toBe('November 30, 2026');
     expect(formatDeadline(Date.UTC(2026, 10, 30, 23, 59), 'es')).toBe('30 de noviembre de 2026');
+  });
+
+  it('shows the deadline through the end of its UTC day and hides it afterwards', () => {
+    const closesAt = Date.UTC(2026, 10, 30, 9, 30);
+    expect(isDeadlineVisible(closesAt, new Date('2026-11-29T23:59:59Z'))).toBe(true);
+    expect(isDeadlineVisible(closesAt, new Date('2026-11-30T00:00:00Z'))).toBe(true);
+    expect(isDeadlineVisible(closesAt, new Date('2026-11-30T23:59:59.999Z'))).toBe(true);
+    expect(isDeadlineVisible(closesAt, new Date('2026-12-01T00:00:00Z'))).toBe(false);
+    expect(isDeadlineVisible(closesAt, new Date('2027-03-01T00:00:00Z'))).toBe(false);
+    expect(isDeadlineVisible(null, new Date('2026-11-30T00:00:00Z'))).toBe(false);
   });
 
   it('accepts only slug-shaped job identifiers', () => {

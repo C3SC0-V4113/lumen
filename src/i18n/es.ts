@@ -126,7 +126,6 @@ const es: Record<keyof typeof en, string> = {
   'jobs.status.closed': 'Cerrada',
   'jobs.status.filled': 'Cubierta',
   'jobs.closesOn': 'Cierra el {date}',
-  'jobs.noDeadline': 'Sin fecha límite',
   'jobs.back': 'Todas las vacantes',
   'jobs.nav': 'Ruta de navegación de empleo',
   'jobs.summary': 'Sobre el puesto',

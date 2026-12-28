@@ -124,7 +124,6 @@ const en = {
   'jobs.status.closed': 'Closed',
   'jobs.status.filled': 'Filled',
   'jobs.closesOn': 'Closes {date}',
-  'jobs.noDeadline': 'No deadline',
   'jobs.back': 'All roles',
   'jobs.nav': 'Jobs breadcrumb',
   'jobs.summary': 'About the role',

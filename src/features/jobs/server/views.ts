@@ -2,7 +2,7 @@ import { listPublishedJobs } from './queries';
 import { getContentNotices } from '../../../i18n/content';
 import { readLocalized, type Locale } from '../../content/server/snapshots';
 import { jobSchema } from '../../content/shared/schemas';
-import { getApplyTarget, parseJobSlug } from '../shared/apply';
+import { getApplyTarget, isDeadlineVisible, parseJobSlug } from '../shared/apply';
 
 import type { Db } from '../../../db';
 
@@ -14,7 +14,7 @@ export type JobView = NonNullable<Awaited<ReturnType<typeof loadJob>>>;
  * localized snapshot only supplies text. A stale translation therefore cannot keep a closed role
  * open, and drafts (never published, but guarded anyway) stay out.
  */
-export async function loadJobsIndex(db: Db, lang: Locale) {
+export async function loadJobsIndex(db: Db, lang: Locale, now: Date = new Date()) {
   const [source, localized] = await Promise.all([
     listPublishedJobs(db, 'en'),
     lang === 'en' ? null : listPublishedJobs(db, lang),
@@ -30,6 +30,7 @@ export async function loadJobsIndex(db: Db, lang: Locale) {
         discipline: job.discipline,
         closesAt: job.closesAt,
         applyUrl: job.applyUrl,
+        showDeadline: isDeadlineVisible(job.closesAt, now),
       },
     ];
   });
@@ -40,7 +41,7 @@ export async function loadJobsIndex(db: Db, lang: Locale) {
   };
 }
 
-export async function loadJob(db: Db, lang: Locale, rawSlug: unknown) {
+export async function loadJob(db: Db, lang: Locale, rawSlug: unknown, now: Date = new Date()) {
   const slug = parseJobSlug(rawSlug);
   if (!slug) return null;
   const source = await readLocalized(db, 'job', slug, 'en', jobSchema);
@@ -59,6 +60,7 @@ export async function loadJob(db: Db, lang: Locale, rawSlug: unknown) {
     fallback: text.fallback,
     stale: text.stale,
     apply: getApplyTarget(job.applyUrl),
+    showDeadline: isDeadlineVisible(job.closesAt, now),
     notices: getContentNotices([text]),
   };
 }

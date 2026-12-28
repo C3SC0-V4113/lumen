@@ -75,6 +75,19 @@ describe('public page views from published snapshots', () => {
     ).toEqual(['en', 'es']);
   });
 
+  it('leaves the deadline line out once its day has passed, whatever the status', async () => {
+    const db = await seeded();
+    const before = new Date('2026-11-30T12:00:00Z');
+    const after = new Date('2026-12-01T00:00:00Z');
+    const early = await loadJobsIndex(db, 'en', before);
+    expect(early.open[0]?.showDeadline).toBe(true);
+    expect((await loadJob(db, 'en', 'technical-sound-designer', before))?.showDeadline).toBe(true);
+    const late = await loadJobsIndex(db, 'es', after);
+    expect(late.open.map((job) => job.slug)).toEqual(['technical-sound-designer']);
+    expect(late.open[0]?.showDeadline).toBe(false);
+    expect((await loadJob(db, 'es', 'technical-sound-designer', after))?.showDeadline).toBe(false);
+  });
+
   it('returns one job with a validated apply target and null for unknown or draft slugs', async () => {
     const db = await seeded();
     const open = await loadJob(db, 'en', 'technical-sound-designer');

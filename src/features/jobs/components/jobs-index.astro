@@ -82,11 +82,9 @@ const groups = [
                   <span class="text-muted-foreground" lang={contentLang(lang, job.fallback)}>
                     {job.locationLabel}
                   </span>
-                  {job.status === 'open' && (
+                  {job.status === 'open' && job.showDeadline && job.closesAt !== null && (
                     <span class="text-sm text-muted-foreground">
-                      {job.closesAt === null
-                        ? t(lang, 'jobs.noDeadline')
-                        : tf(lang, 'jobs.closesOn', { date: formatDeadline(job.closesAt, lang) })}
+                      {tf(lang, 'jobs.closesOn', { date: formatDeadline(job.closesAt, lang) })}
                     </span>
                   )}
                 </a>
