@@ -385,9 +385,11 @@ test('refuses requests without a valid form token or from another origin', async
   const post = (headers: Record<string, string>, multipart: Record<string, string>) =>
     request.post('/_actions/auth.signIn', { headers, multipart });
 
+  // Always a different character: writing a fixed one leaves some tokens as they were, and valid.
+  const altered = token.replace(/^./, (first) => (first === 'A' ? 'B' : 'A'));
   const badToken = [
     await post({ origin }, { ...form, csrf: 'made-up' }),
-    await post({ origin }, { ...form, csrf: token.replace(/.$/, 'A').replace(/^./, 'A') }),
+    await post({ origin }, { ...form, csrf: altered }),
   ];
   // Astro refuses these before any middleware runs, so its bare 403 carries no other headers.
   const badOrigin = [
@@ -405,8 +407,9 @@ test('refuses requests without a valid form token or from another origin', async
     headers: { origin: 'https://evil.example' },
     data: { userId: 'e2e-editor' },
   });
-  for (const response of [...badToken, ...badOrigin, badJsonOrigin]) {
-    expect(response.status()).toBe(403);
+  const refusals = [...badToken, ...badOrigin, badJsonOrigin];
+  expect(refusals.map((response) => response.status())).toEqual(refusals.map(() => 403));
+  for (const response of refusals) {
     expect(response.headers()['set-cookie'] ?? '').not.toContain('lumen.session');
   }
   for (const response of [...badToken, badJsonOrigin]) {
