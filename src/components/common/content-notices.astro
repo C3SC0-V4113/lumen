@@ -1,0 +1,21 @@
+---
+import { t, type Locale } from '../../i18n';
+
+interface Props {
+  lang: Locale;
+  fallback?: boolean;
+  stale?: boolean;
+}
+const { lang, fallback = false, stale = false } = Astro.props;
+---
+
+{fallback && (
+  <p role="status" class="max-w-prose text-sm text-muted-foreground">
+    {t(lang, 'home.fallbackNotice')}
+  </p>
+)}
+{stale && (
+  <p role="status" class="max-w-prose text-sm text-muted-foreground">
+    {t(lang, 'home.staleNotice')}
+  </p>
+)}

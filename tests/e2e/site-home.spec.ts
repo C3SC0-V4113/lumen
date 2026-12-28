@@ -61,16 +61,18 @@ test('renders the lighthouse in server HTML without JavaScript at both capture w
   }
 });
 
-test('hero copy keeps AA contrast and stays clear of the orb across themes and widths', async ({
-  page,
-}) => {
-  for (const theme of ['dark', 'light'] as const) {
-    for (const locale of ['en', 'es'] as const) {
+for (const theme of ['dark', 'light'] as const) {
+  for (const locale of ['en', 'es'] as const) {
+    test(`hero copy keeps AA contrast and stays clear of the orb: ${theme} ${locale}`, async ({
+      page,
+    }) => {
+      // The inline head script reads the stored theme, so setting it before the first load
+      // needs no reload.
+      await page.addInitScript((value) => localStorage.setItem('lumen:site:theme', value), theme);
       for (const width of [320, 390, 768, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto(locale === 'en' ? '/' : '/es');
-        await page.evaluate((value) => localStorage.setItem('lumen:site:theme', value), theme);
-        await page.reload();
+        await expect(page.locator('html')).toHaveClass(theme === 'dark' ? /dark/ : /^(?!.*dark)/);
 
         const report = await page.locator('[data-hero="scene"]').evaluate((hero) => {
           const toRgb = (value: string) => {
@@ -174,9 +176,9 @@ test('hero copy keeps AA contrast and stays clear of the orb across themes and w
         expect(report.copyClearsWaves, `${theme}/${locale}/${width}px`).toBe(true);
         expect(report.copyClearsLighthouse, `${theme}/${locale}/${width}px`).toBe(true);
       }
-    }
+    });
   }
-});
+}
 
 test('pauses and resumes the beacon and persists the choice', async ({ page }) => {
   await page.goto('/');
@@ -287,7 +289,8 @@ test.describe('site navigation', () => {
     await expect(nav).toBeVisible();
     await expect(nav.getByRole('link')).toHaveText(['Driftlight', 'Team', 'Press kit']);
     await expect(nav.getByRole('link', { name: 'Team' })).toHaveAttribute('href', '/team');
-    await expect(page.getByRole('navigation')).toHaveCount(1);
+    await expect(page.getByRole('navigation')).toHaveCount(2);
+    await expect(page.getByRole('navigation', { name: 'Footer' })).toBeVisible();
     await context.close();
   });
 
@@ -458,5 +461,37 @@ test.describe('site navigation', () => {
       await settled(async () => String(await measure()));
       expect(await measure(), `${theme} hover`).toBeGreaterThanOrEqual(4.5);
     });
+  }
+});
+
+test('aligns the header with the content edges at 1440px', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/team');
+  const edges = await page.evaluate(() => {
+    const rect = (selector: string) => document.querySelector(selector)?.getBoundingClientRect();
+    return {
+      logo: rect('header a[aria-label]')?.left ?? rect('header a')?.left,
+      content: rect('#team-title')?.left,
+      cta: rect('header a.bg-lamp')?.right,
+      right: rect('#team-results ul')?.right,
+    };
+  });
+  expect(Math.abs((edges.logo ?? 0) - (edges.content ?? 1))).toBeLessThanOrEqual(1);
+  expect(Math.abs((edges.cta ?? 0) - (edges.right ?? 1))).toBeLessThanOrEqual(1);
+});
+
+test('the light hero sea reaches the bottom of the hero at every width', async ({ page }) => {
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    await page.evaluate(() => localStorage.setItem('lumen:site:theme', 'light'));
+    await page.reload();
+    const gap = await page.evaluate(() => {
+      const hero = document.querySelector('[data-hero="scene"]')?.getBoundingClientRect();
+      const sea = document.querySelector('[data-hero="wave-c"]')?.getBoundingClientRect();
+      return hero && sea ? Math.abs(hero.bottom - sea.bottom) : Number.POSITIVE_INFINITY;
+    });
+    // The wave animates with a small vertical scale, so allow a few pixels.
+    expect(gap, `width ${width}`).toBeLessThanOrEqual(6);
   }
 });

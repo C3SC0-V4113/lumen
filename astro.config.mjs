@@ -13,7 +13,12 @@ export default defineConfig({
     locales: ['en', 'es'],
     routing: { prefixDefaultLocale: false },
   },
-  adapter: cloudflare({ sessionKVBindingName: 'SESSION_KV', imageService: 'compile' }),
+  adapter: cloudflare({
+    sessionKVBindingName: 'SESSION_KV',
+    imageService: 'compile',
+    // The isolated HTTP suite keeps its own local D1 state; unset everywhere else.
+    ...(process.env.LUMEN_E2E_STATE ? { persistState: { path: process.env.LUMEN_E2E_STATE } } : {}),
+  }),
   security: {
     checkOrigin: true,
     csp: {

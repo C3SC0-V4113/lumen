@@ -1,0 +1,38 @@
+---
+import { TeamAvatar } from './team-avatar';
+import { Badge } from '../../../components/ui/badge';
+import { getLocalizedPath, t, type Locale } from '../../../i18n';
+import { contentLang, disciplineKeys, getInitials } from '../shared/presentation';
+
+import type { Discipline } from '../shared/params';
+
+interface Props {
+  lang: Locale;
+  member: {
+    slug: string;
+    name: string;
+    role: string;
+    discipline: Discipline;
+    fallback: boolean;
+  };
+}
+const { lang, member } = Astro.props;
+---
+
+<a
+  class="group flex flex-col gap-3 rounded-2xl"
+  href={getLocalizedPath(`/team/${member.slug}`, lang)}
+>
+  <div class="relative">
+    <TeamAvatar initials={getInitials(member.name)} />
+    <Badge variant="secondary" className="absolute bottom-3 left-3">
+      {t(lang, disciplineKeys[member.discipline])}
+    </Badge>
+  </div>
+  <span class="font-heading text-xl break-words transition-colors group-hover:text-primary">
+    {member.name}
+  </span>
+  <span class="-mt-1 text-sm text-muted-foreground" lang={contentLang(lang, member.fallback)}>
+    {member.role}
+  </span>
+</a>

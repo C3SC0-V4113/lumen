@@ -73,7 +73,7 @@ const eslintConfig = defineConfig([
       'tests/unit/**/*.{js,jsx,ts,tsx,mjs,mts,cjs,cts}',
       'tests/integration/**/*.{js,jsx,ts,tsx,mjs,mts,cjs,cts}',
     ],
-    ignores: ['tests/e2e/**', 'e2e/**', 'playwright/**'],
+    ignores: ['tests/e2e/**', 'tests/isolated/**', 'e2e/**', 'playwright/**'],
     plugins: vitest.configs.recommended.plugins,
     languageOptions: vitest.configs.env.languageOptions,
     rules: {
@@ -88,12 +88,13 @@ const eslintConfig = defineConfig([
       'tests/unit/**/*.{js,jsx,ts,tsx,mjs,mts,cjs,cts}',
       'tests/integration/**/*.{js,jsx,ts,tsx,mjs,mts,cjs,cts}',
     ],
-    ignores: ['tests/e2e/**', 'e2e/**', 'playwright/**'],
+    ignores: ['tests/e2e/**', 'tests/isolated/**', 'e2e/**', 'playwright/**'],
     ...testingLibraryPlugin.configs['flat/react'],
   },
   {
     files: [
       'tests/e2e/**/*.{js,jsx,ts,tsx,mjs,mts,cjs,cts}',
+      'tests/isolated/**/*.{js,jsx,ts,tsx,mjs,mts,cjs,cts}',
       'e2e/**/*.{js,jsx,ts,tsx,mjs,mts,cjs,cts}',
       'playwright/**/*.{js,jsx,ts,tsx,mjs,mts,cjs,cts}',
     ],
@@ -118,6 +119,7 @@ const eslintConfig = defineConfig([
     'build/**',
     'coverage/**',
     'playwright-report/**',
+    'playwright-report-isolated/**',
     'test-results/**',
     'blob-report/**',
     '.agents/**',

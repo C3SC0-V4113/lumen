@@ -38,7 +38,7 @@ test('sends security headers once on normal, localized, and missing routes', asy
 test('renders Astro’s custom 500 page with hardened headers', async ({ page }) => {
   const response = await page.goto('/500');
   expect(response?.status()).toBe(500);
-  await expect(page.getByRole('heading', { name: 'Something went wrong.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Something went wrong' })).toBeVisible();
   expect(response?.headers()['x-frame-options']).toBe('DENY');
   expect(response?.headers()['x-robots-tag']).toBe('noindex, nofollow');
   expect(response?.headers()['content-security-policy']).toContain("frame-ancestors 'none'");

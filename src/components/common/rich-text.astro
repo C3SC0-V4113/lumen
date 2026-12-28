@@ -3,9 +3,10 @@ import { RichTextRenderer } from './rich-text-renderer';
 
 interface Props {
   value: unknown;
+  webLinksOnly?: boolean;
 }
 
-const { value } = Astro.props;
+const { value, webLinksOnly = false } = Astro.props;
 ---
 
-<RichTextRenderer value={value} />
+<RichTextRenderer value={value} webLinksOnly={webLinksOnly} />

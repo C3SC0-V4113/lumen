@@ -1,0 +1,24 @@
+---
+import { env } from 'cloudflare:workers';
+
+import ErrorPage from '../../components/common/error-page.astro';
+import LocaleUnavailable from '../../components/common/locale-unavailable.astro';
+import { getDb } from '../../db';
+import DriftlightPage from '../../features/driftlight/components/driftlight-page.astro';
+import { loadDriftlight } from '../../features/driftlight/server/views';
+import { t } from '../../i18n';
+
+const db = getDb(env.DB);
+const view = await loadDriftlight(db, 'es');
+const englishOnly = !view && (await loadDriftlight(db, 'en')) !== null;
+
+if (!view && !englishOnly) Astro.response.status = 404;
+---
+
+{view ? (
+  <DriftlightPage lang="es" view={view} />
+) : englishOnly ? (
+  <LocaleUnavailable lang="es" englishPath="/driftlight" fragment="wishlist" />
+) : (
+  <ErrorPage lang="es" title={t('es', 'error.404.title')} description={t('es', 'error.404.body')} />
+)}

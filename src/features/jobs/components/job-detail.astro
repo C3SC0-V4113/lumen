@@ -1,0 +1,142 @@
+---
+import ContentNotices from '../../../components/common/content-notices.astro';
+import RichText from '../../../components/common/rich-text.astro';
+import { Badge } from '../../../components/ui/badge';
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '../../../components/ui/breadcrumb';
+import { buttonVariants } from '../../../components/ui/button';
+import { getLocalizedPath, t, tf, type Locale } from '../../../i18n';
+import { contentLang } from '../../../i18n/content';
+import Site from '../../../layouts/site.astro';
+import { disciplineKeys } from '../../team/shared/presentation';
+import { formatDeadline, jobStatusKeys } from '../shared/apply';
+
+import type { JobView } from '../server/views';
+
+interface Props {
+  lang: Locale;
+  view: JobView;
+}
+const { lang, view } = Astro.props;
+const { job, apply, notices } = view;
+const localized = contentLang(lang, view.fallback);
+const status = job.status as keyof typeof jobStatusKeys;
+---
+
+<Site
+  lang={lang}
+  title={tf(lang, 'jobs.detail.title', { title: job.title })}
+  description={tf(lang, 'jobs.detail.description', {
+    title: job.title,
+    location: job.locationLabel,
+  })}
+  alternates={view.alternates}
+>
+  <div class="px-5 py-8 md:px-8">
+    <div class="mx-auto flex max-w-7xl flex-col gap-10">
+      <div class="flex flex-col gap-4">
+        <Breadcrumb aria-label={t(lang, 'jobs.nav')}>
+          <BreadcrumbList>
+            <BreadcrumbItem>
+              <BreadcrumbLink
+                href={getLocalizedPath('/jobs', lang)}
+                className="inline-flex min-h-11 items-center"
+              >
+                {t(lang, 'jobs.back')}
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbPage lang={localized}>{job.title}</BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
+        <ContentNotices lang={lang} fallback={notices.fallback} stale={notices.stale} />
+      </div>
+
+      <header class="flex flex-col gap-4">
+        <p class="flex flex-wrap items-center gap-3">
+          <Badge variant={status === 'open' ? 'default' : 'outline'}>
+            {t(lang, jobStatusKeys[status])}
+          </Badge>
+          <span class="font-mono text-sm tracking-widest text-primary uppercase">
+            {t(lang, disciplineKeys[job.discipline])}
+          </span>
+        </p>
+        <h1 class="font-heading text-5xl leading-none break-words md:text-6xl" lang={localized}>
+          {job.title}
+        </h1>
+        <p class="text-xl text-muted-foreground" lang={localized}>
+          {job.locationLabel}
+        </p>
+        {status === 'open' && view.showDeadline && job.closesAt !== null && (
+          <p class="text-muted-foreground">
+            {tf(lang, 'jobs.closesOn', { date: formatDeadline(job.closesAt, lang) })}
+          </p>
+        )}
+      </header>
+
+      <section class="flex max-w-prose flex-col gap-4" aria-labelledby="job-summary">
+        <h2
+          id="job-summary"
+          class="font-mono text-sm tracking-widest text-muted-foreground uppercase"
+        >
+          {t(lang, 'jobs.summary')}
+        </h2>
+        <div class="text-lg leading-relaxed text-muted-foreground" lang={localized}>
+          <RichText value={job.summary} />
+        </div>
+      </section>
+
+      <section class="flex flex-col gap-4" aria-labelledby="job-apply">
+        <h2
+          id="job-apply"
+          class="font-mono text-sm tracking-widest text-muted-foreground uppercase"
+        >
+          {t(lang, 'jobs.apply.title')}
+        </h2>
+        {status !== 'open' ? (
+          <p class="text-lg">
+            {status === 'filled' ? t(lang, 'jobs.apply.filled') : t(lang, 'jobs.apply.closed')}
+          </p>
+        ) : apply?.kind === 'link' ? (
+          <a
+            class={
+              buttonVariants({ variant: 'lamp', size: 'touch' }) +
+              ' h-auto w-fit py-2 text-center whitespace-normal'
+            }
+            href={apply.href}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {t(lang, 'jobs.apply.link')}
+            <span class="sr-only">{t(lang, 'person.opensInNewTab')}</span>
+          </a>
+        ) : apply?.kind === 'email' ? (
+          <div class="flex flex-col items-start gap-3">
+            <p class="max-w-full text-lg wrap-anywhere">
+              {tf(lang, 'jobs.apply.emailBody', { email: apply.address })}
+            </p>
+            <a
+              class={
+                buttonVariants({ variant: 'lamp', size: 'touch' }) +
+                ' h-auto py-2 text-center whitespace-normal'
+              }
+              href={apply.href}
+            >
+              {t(lang, 'jobs.apply.email')}
+            </a>
+          </div>
+        ) : (
+          <p class="text-lg">{t(lang, 'jobs.apply.unavailable')}</p>
+        )}
+      </section>
+    </div>
+  </div>
+</Site>
