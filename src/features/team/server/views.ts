@@ -1,0 +1,81 @@
+import { listPublishedTeam } from './queries';
+import { getPublishedGame } from '../../games/server/queries';
+import { listPublishedJobs } from '../../jobs/server/queries';
+import { filterTeam, getNeighbors } from '../shared/filter';
+import { safeExternalUrl } from '../shared/links';
+import { parseMemberSlug, parseTeamParams } from '../shared/params';
+import { getContentNotices } from '../shared/presentation';
+
+import type { Db } from '../../../db';
+import type { Locale } from '../../content/server/snapshots';
+
+export type TeamIndexView = Awaited<ReturnType<typeof loadTeamIndex>>;
+export type PersonView = NonNullable<Awaited<ReturnType<typeof loadPerson>>>;
+
+/** Everything the Team page shows, read from published snapshots only (ADR 0006). */
+export async function loadTeamIndex(db: Db, lang: Locale, search: URLSearchParams) {
+  const params = parseTeamParams(search);
+  const [team, openJobs] = await Promise.all([
+    listPublishedTeam(db, lang),
+    listPublishedJobs(db, lang, { status: 'open' }),
+  ]);
+  const result = filterTeam(team, params);
+  // The role's title and location are shown only when there is exactly one open role.
+  const openRole = openJobs.length === 1 ? (openJobs[0] ?? null) : null;
+  return {
+    params,
+    ...result,
+    openRoleCount: openJobs.length,
+    openRole,
+    notices: getContentNotices([...result.shown, ...(openRole ? [openRole] : [])]),
+  };
+}
+
+/**
+ * One member plus their neighbours. A member is public only while the published team list
+ * includes them, so removing someone from the list hides their page too. Returns null for
+ * unknown, malformed or unlisted slugs.
+ */
+export async function loadPerson(db: Db, lang: Locale, rawSlug: unknown) {
+  const slug = parseMemberSlug(rawSlug);
+  if (!slug) return null;
+  const team = await listPublishedTeam(db, lang);
+  const member = team.find((candidate) => candidate.slug === slug);
+  if (!member) return null;
+
+  const gameSlugs = [...new Set(member.credits.map((credit) => credit.game))];
+  const games = new Map(
+    await Promise.all(
+      gameSlugs.map(async (game) => {
+        const published = await getPublishedGame(db, game, lang);
+        return [game, published] as const;
+      })
+    )
+  );
+  const creditGroups = gameSlugs.map((game) => {
+    const published = games.get(game) ?? null;
+    return {
+      game,
+      title: published?.data.title ?? game.charAt(0).toUpperCase() + game.slice(1),
+      fallback: published?.fallback ?? false,
+      credits: member.credits.filter((credit) => credit.game === game),
+    };
+  });
+
+  const links = member.links.flatMap((link) => {
+    const url = safeExternalUrl(link.url);
+    return url ? [{ ...link, url }] : [];
+  });
+
+  return {
+    member,
+    ...getNeighbors(team, slug),
+    creditGroups,
+    featured: links.filter((link) => link.kind !== 'social'),
+    social: links.filter((link) => link.kind === 'social'),
+    notices: getContentNotices([
+      member,
+      ...creditGroups.map((group) => ({ fallback: group.fallback, stale: false })),
+    ]),
+  };
+}
