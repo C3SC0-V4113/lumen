@@ -360,22 +360,25 @@ erDiagram
         text role "userRole"
         text team_member_id FK
         text created_by FK
+        integer issuer_version
         integer created_at
         integer expires_at
         integer used_at
         integer revoked_at
-        text claim_id
+        text claim_id UK
     }
     password_reset {
         text id PK
         text token_hash UK
         text user_id FK
         text created_by FK
+        integer issuer_version
+        integer target_version
         integer created_at
         integer expires_at
         integer used_at
         integer revoked_at
-        text claim_id
+        text claim_id UK
     }
     auth_rate_limit {
         text key PK
@@ -394,6 +397,7 @@ erDiagram
 - Enum columns are enforced with SQL `CHECK` constraints generated from `src/db/enums.ts`.
 - Every foreign key cascades on delete except the nullable `game.cover_media_id`, `team_member.portrait_media_id`, `user.team_member_id` and `invitation.team_member_id` references, which use `SET NULL`.
 - `user`, `session`, `account` and `verification` follow Better Auth's core schema. `verification` and the OAuth columns of `account` are required by the library and stay empty. See [ADR 0009](adr/0009-authentication-and-sessions.md).
-- A session is valid only while its `credential_version` matches the user's. Change `user.active` through `setUserActive`, never with a bare update.
-- `claim_id` identifies the request that used a link. It has no foreign key because it is written before the invited user exists.
+- A session is valid only while its `credential_version` matches the user's. Change `user.active` and `user.role` through `setUserActive` and `setUserRole`, never with a bare update.
+- A link is valid only while its `issuer_version`, and a reset's `target_version`, match the `credential_version` of those users. `invitation.created_by` and `issuer_version` are null only for links from the operator script.
+- `claim_id` identifies the request that used a link, and is unique when set. It has no foreign key because it is written before the invited user exists.
 - `auth_rate_limit.key` is an HMAC, so the table holds no address or email. Expired rows are removed by later attempts.

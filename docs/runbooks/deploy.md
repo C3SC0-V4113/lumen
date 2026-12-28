@@ -45,7 +45,7 @@ then the public site works, the auth pages answer 503 and `/cms` answers 404.
    ```
 
 2. Create the first admin's invitation. The link is printed once and lasts 72 hours; the SQL file
-   holds only its hash.
+   holds only its hash. The script refuses to replace a file, so delete it once it has run.
 
    ```sh
    pnpm run auth:invite-admin --email you@example.com --name "Your name" \
@@ -58,7 +58,7 @@ then the public site works, the auth pages answer 503 and `/cms` answers 404.
    outcomes, as [ADR 0010](../adr/0010-password-hashing.md) explains.
 
 Do not enable Workers Logs, Logpush or other request logging before redacting `/cms/invite` and
-`/cms/reset` URLs, which carry one-time tokens; `wrangler tail` shows them live. See
+`/cms/reset` URLs, which carry one-time tokens, in the request line and in the `Referer` header; `wrangler tail` shows them live. See
 [ADR 0009](../adr/0009-authentication-and-sessions.md).
 
 The same script is the way back in when no admin can sign in: invite an address that has no account.
