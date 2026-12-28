@@ -2,7 +2,7 @@ import { and, eq, exists, gt, isNull, lt, ne, notExists, or, sql, type SQL } fro
 
 import { account, auditLog, invitation, passwordReset, session, user } from '@/db/schema';
 
-import { auditEntry, claimAsAdmin, claimedBy, value, type Actor } from './audit';
+import { auditEntry, claimWithPermission, claimedBy, value, type Actor } from './audit';
 import { hashLinkToken, randomToken } from './crypto';
 import { linkLimits, purgeExpiredLimits, reserveAttempt } from './rate-limit';
 
@@ -156,7 +156,7 @@ export async function createInvitation(
 ) {
   const token = randomToken();
   const id = crypto.randomUUID();
-  const claim = claimAsAdmin(
+  const claim = claimWithPermission(
     db,
     actor,
     { action: 'auth.invitation_created', entityType: 'invitation', entityId: id, now },
@@ -165,7 +165,8 @@ export async function createInvitation(
         .select({ one: sql`1` })
         .from(user)
         .where(eq(user.email, input.email))
-    )
+    ),
+    'people.manage'
   );
   const [claimed] = await db.batch([
     claim.statement,
@@ -179,7 +180,7 @@ export async function createInvitation(
 export async function createPasswordReset(db: Db, actor: Actor, userId: string, now = Date.now()) {
   const token = randomToken();
   const id = crypto.randomUUID();
-  const claim = claimAsAdmin(
+  const claim = claimWithPermission(
     db,
     actor,
     { action: 'auth.password_reset_created', entityType: 'password_reset', entityId: id, now },
@@ -188,7 +189,8 @@ export async function createPasswordReset(db: Db, actor: Actor, userId: string, 
         .select({ one: sql`1` })
         .from(user)
         .where(and(eq(user.id, userId), eq(user.active, true)))
-    )
+    ),
+    'people.manage'
   );
   const [claimed] = await db.batch([
     claim.statement,

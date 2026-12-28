@@ -2,7 +2,7 @@ import { and, eq, exists, ne, sql } from 'drizzle-orm';
 
 import { session, user } from '@/db/schema';
 
-import { claimAsAdmin, type Actor, type AuthAuditAction } from './audit';
+import { claimWithPermission, type Actor, type AuthAuditAction } from './audit';
 
 import type { Db } from '@/db';
 import type { UserRole } from '@/db/enums';
@@ -21,7 +21,7 @@ async function changeAccess(
   now: number
 ) {
   const differs = 'active' in change ? ne(user.active, change.active) : ne(user.role, change.role);
-  const claim = claimAsAdmin(
+  const claim = claimWithPermission(
     db,
     actor,
     { action, entityType: 'user', entityId: userId, now },
@@ -30,7 +30,8 @@ async function changeAccess(
         .select({ one: sql`1` })
         .from(user)
         .where(and(eq(user.id, userId), differs))
-    )
+    ),
+    'people.manage'
   );
   const [claimed] = await db.batch([
     claim.statement,

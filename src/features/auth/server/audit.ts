@@ -1,6 +1,9 @@
-import { and, eq, exists, gt, sql, type SQL } from 'drizzle-orm';
+import { and, eq, exists, gt, or, sql, type SQL } from 'drizzle-orm';
 
+import { userRoles } from '@/db/enums';
 import { auditLog, session, user } from '@/db/schema';
+
+import { scopeOf, type Permission, type ResourceArgs } from '../shared/permissions';
 
 import type { Db } from '@/db';
 
@@ -25,7 +28,7 @@ interface AuditEntry {
   now?: number;
 }
 
-/** The signed-in admin behind a change, identified by the session that asked for it. */
+/** The signed-in person behind a change, identified by the session that asked for it. */
 export interface Actor {
   userId: string;
   sessionId: string;
@@ -49,7 +52,7 @@ export function claimedBy(db: Db, id: string) {
 }
 
 /**
- * The first statement of a session's own change, or of an admin's. It writes the audit row only if
+ * The first statement of a change by somebody signed in. It writes the audit row only if
  * the session is there and `conditions` hold at that point of the transaction. Every later statement
  * in the same `db.batch` must depend on `granted`, so the change and its audit row happen together
  * or not at all. Checking the session before the batch is not enough: it can be revoked in between.
@@ -88,13 +91,38 @@ export function claimSession(db: Db, actor: Actor, entry: AuditEntry) {
   return claim(db, actor, entry, []);
 }
 
-/** For admin changes: a live session, current credentials, an active admin and `eligible`. */
-export function claimAsAdmin(db: Db, actor: Actor, entry: AuditEntry, eligible: SQL) {
+/** `can`, as a condition on the user row of the transaction. */
+function permitted<P extends Permission>(permission: P, ...[resource]: ResourceArgs<P>): SQL {
+  const target: { locale?: string; memberId?: string } = resource ?? {};
+  const roles = userRoles.flatMap((role) => {
+    const scope = scopeOf(role, permission);
+    if (scope === 'any') return [eq(user.role, role)];
+    if (scope === 'spanish' && target.locale === 'es') return [eq(user.role, role)];
+    if (scope === 'own' && target.memberId)
+      return [and(eq(user.role, role), eq(user.teamMemberId, target.memberId))];
+    return [];
+  });
+  // Without any role Drizzle would drop the condition and allow everybody.
+  return or(...roles) ?? sql`0`;
+}
+
+/**
+ * For every change made in the CMS: a live session, current credentials, an active user whose role
+ * holds `permission` at that moment, and `eligible`.
+ */
+export function claimWithPermission<P extends Permission>(
+  db: Db,
+  actor: Actor,
+  entry: AuditEntry,
+  eligible: SQL,
+  permission: P,
+  ...resource: ResourceArgs<P>
+) {
   return claim(db, actor, entry, [
     gt(session.expiresAt, new Date(entry.now ?? Date.now())),
     eq(session.credentialVersion, user.credentialVersion),
     eq(user.active, true),
-    eq(user.role, 'admin'),
+    permitted(permission, ...resource),
     eligible,
   ]);
 }
