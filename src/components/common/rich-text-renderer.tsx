@@ -23,10 +23,14 @@ interface RenderOptions {
 }
 
 function resolveHref(node: RichNode, href: string | undefined, options: RenderOptions) {
-  const safe = safeRichTextHref(href);
-  if (!options.webLinksOnly) return safe;
-  if (!safe || !/^https?:/iu.test(safe)) return null;
-  return (node.text ?? '').trim() === '' ? null : safe;
+  if (!options.webLinksOnly) return safeRichTextHref(href);
+  if (!href || (node.text ?? '').trim() === '') return null;
+  try {
+    const parsed = new URL(href);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.href : null;
+  } catch {
+    return null;
+  }
 }
 
 function renderNode(node: RichNode, key: string, options: RenderOptions): ReactNode {

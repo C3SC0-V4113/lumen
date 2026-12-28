@@ -58,6 +58,11 @@ describe('rich text renderer links', () => {
       );
       expect(render(doc('site', 'http://example.com'), true)).toContain('<a href=');
     });
+    it('keeps a valid web URL with surrounding whitespace, using the parsed address', () => {
+      expect(render(doc('site', ' https://example.com'), true)).toContain(
+        '<a href="https://example.com/" rel="noopener noreferrer">site</a>'
+      );
+    });
     it('renders mailto and unsafe links as plain text', () => {
       expect(render(doc('write', 'mailto:kai@example.com'), true)).toBe('<div><p>write</p></div>');
       expect(render(doc('x', 'javascript:alert(1)'), true)).not.toContain('<a');
