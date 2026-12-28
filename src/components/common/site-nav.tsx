@@ -62,7 +62,7 @@ export function SiteNav({ lang, pathname }: { lang: Locale; pathname: string }) 
             <Menu aria-hidden="true" data-icon="inline-start" />
           </SheetTrigger>
           <SheetContent side="right">
-            <div className="flex flex-col gap-4 p-6">
+            <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-6">
               <SheetHeader>
                 <SheetTitle>{t(lang, 'site.nav.menu')}</SheetTitle>
               </SheetHeader>
