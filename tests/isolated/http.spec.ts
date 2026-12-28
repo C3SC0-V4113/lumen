@@ -6,6 +6,12 @@ test.describe.configure({ mode: 'serial' });
 
 const fact = 'Tend a floating lighthouse';
 
+test('starts with the auth secret, so the sign-in page works', async ({ request }) => {
+  const response = await request.get('/es/cms/login');
+  expect(response.status()).toBe(200);
+  expect(await response.text()).toContain('name="csrf"');
+});
+
 test.describe('press kit with a stored embargo that is not a date', () => {
   test.afterEach(() => d1('DELETE FROM press_kit;'));
 
