@@ -47,7 +47,7 @@ test.describe('Driftlight', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'es');
     await expect(page.getByRole('heading', { name: 'Hoja de ruta' })).toBeVisible();
     await expect(page.getByText('Marzo de 2025')).toBeVisible();
-    await expect(page.getByText('Por anunciar')).toBeVisible();
+    await expect(page.getByText('Por anunciar', { exact: true })).toBeVisible();
     await expect(page.locator('#wishlist')).toContainText('aún no están disponibles');
   });
 
