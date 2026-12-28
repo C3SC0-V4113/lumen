@@ -2,9 +2,11 @@ import { ActionError, defineAction } from 'astro:actions';
 
 import { cookieName } from '@/features/auth/server/cookies';
 import { applySetCookies } from '@/features/auth/server/request';
+import { forgetReturning, rememberReturning } from '@/features/auth/server/returning';
 import { endSession } from '@/features/auth/server/session';
 import { signIn as signInWithPassword } from '@/features/auth/server/sign-in';
 import { deviceCookie, trustDevice } from '@/features/auth/server/trusted-device';
+import { returnPath } from '@/features/auth/shared/return-path';
 import { signInSchema, signOutSchema } from '@/features/auth/shared/schemas';
 import { getLocalizedPath } from '@/i18n';
 
@@ -30,7 +32,9 @@ export const signIn = defineAction({
       if (outcome.kind === 'rejected') throw new ActionError({ code: 'UNAUTHORIZED' });
       applySetCookies(context.cookies, outcome.setCookies);
       trustDevice(context.cookies, secret, outcome.device, secure);
-      return { location: getLocalizedPath('/cms', input.locale) };
+      rememberReturning(context.cookies, secret, outcome.device.userId, secure);
+      const next = returnPath(input.next, input.locale);
+      return { location: next ?? getLocalizedPath('/cms', input.locale) };
     }),
 });
 
@@ -49,6 +53,7 @@ export const signOut = defineAction({
         sameSite: 'lax',
         path: '/',
       });
+      forgetReturning(context.cookies, secure);
       return { location: getLocalizedPath('/cms/login', locale) };
     }),
 });

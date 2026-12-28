@@ -24,15 +24,17 @@ interface Props {
   fieldErrors: FieldErrors;
   /** Kept from the refused post. */
   email: string;
+  /** The page to come back to, when a session ended there. */
+  next: string | null;
 }
 
-export function SignInForm({ lang, csrf, action, error, fieldErrors, email }: Props) {
+export function SignInForm({ lang, csrf, action, error, fieldErrors, email, next }: Props) {
   const alertId = useId();
   const { pending, formError, submit } = useAuthForm(actions.auth.signIn, error);
   const { register, handleSubmit, setFocus, formState } = useForm({
     resolver: zodResolver(signInSchema),
     errors: fieldErrors,
-    defaultValues: { csrf, locale: lang, email, password: '' },
+    defaultValues: { csrf, locale: lang, email, password: '', next: next ?? undefined },
   });
 
   return (
@@ -47,6 +49,7 @@ export function SignInForm({ lang, csrf, action, error, fieldErrors, email }: Pr
     >
       <input type="hidden" {...register('csrf')} value={csrf} />
       <input type="hidden" {...register('locale')} value={lang} />
+      {next && <input type="hidden" {...register('next')} value={next} />}
       <FieldGroup>
         {formError && <FormAlert id={alertId} lang={lang} message={formError} />}
         <AuthField

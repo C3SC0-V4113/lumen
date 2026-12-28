@@ -6,6 +6,7 @@ import { issueCsrfToken } from './csrf';
 import { findInvitationEmail, findPasswordResetEmail } from './links';
 import { authEnvironment, getCurrentUser, logAuthFailure } from './request';
 import { authErrorKey, knownFieldErrors, type FieldErrors } from '../shared/messages';
+import { returnPath } from '../shared/return-path';
 
 import type { AstroGlobal } from 'astro';
 
@@ -17,7 +18,8 @@ interface FormProps {
 }
 
 export type SignInPage =
-  { kind: 'unavailable' } | { kind: 'form'; form: FormProps & { email: string } };
+  | { kind: 'unavailable' }
+  | { kind: 'form'; form: FormProps & { email: string; next: string | null } };
 export type NewPasswordPage =
   | { kind: 'unavailable' }
   | { kind: 'invalid' }
@@ -60,12 +62,17 @@ export async function loadSignInPage(
     astro.response.status = 503;
     return { kind: 'unavailable' };
   }
-  if (await getCurrentUser(astro)) return astro.redirect(getLocalizedPath('/cms', lang), 303);
+  const next = returnPath(astro.url.searchParams.get('next'), lang);
+  if (await getCurrentUser(astro))
+    return astro.redirect(next ?? getLocalizedPath('/cms', lang), 303);
+  const query = new URLSearchParams(String(actions.auth.signIn).replace(/^\?/, ''));
+  if (next) query.set('next', next);
   return {
     kind: 'form',
     form: {
       csrf: issueCsrfToken(astro.cookies, environment.secret, 'sign-in', environment.secure),
-      action: String(actions.auth.signIn),
+      action: `?${query}`,
+      next,
       ...refusal(result?.error),
       email: await submittedEmail(astro.request, result?.error),
     },
@@ -123,25 +130,5 @@ export async function loadNewPasswordPage(
       token,
       email,
     },
-  };
-}
-
-export interface SignedInPage {
-  name: string;
-  signOutAction: string;
-  error: TranslationKey | null;
-}
-
-/** Without a session the CMS answers 404, so it does not say that something is here. */
-export async function loadSignedInPage(astro: AstroGlobal): Promise<SignedInPage | Response> {
-  const result = astro.getActionResult(actions.auth.signOut);
-  if (result?.data) return astro.redirect(result.data.location, 303);
-
-  const user = await getCurrentUser(astro);
-  if (!user) return new Response(null, { status: 404 });
-  return {
-    name: user.name,
-    signOutAction: String(actions.auth.signOut),
-    error: result?.error ? authErrorKey(result.error.code) : null,
   };
 }

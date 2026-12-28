@@ -27,11 +27,12 @@ change those columns.
 **Signing out** deletes the session row and audits it in one transaction, and only then clears the
 cookie. Better Auth's own sign-out hides a failed delete, so it is not used.
 
-**Admin changes are authorized inside the write.** The check at the start of an action only chooses the
-right error: the session can be revoked before the action writes. `claimAsAdmin` therefore makes the
-first statement of the batch an audit row that is written only if the session is live, its version is
-current, its user is an active admin and the target is eligible. Every later statement requires that
-row. Later admin features must use it too, and must not check access again after changing it.
+**Changes are authorized inside the write.** The check at the start of an action only chooses the
+right error: the session can be revoked before the action writes. `claimWithPermission` therefore
+makes the first statement of the batch an audit row that is written only if the session is live, its
+version is current, its user is active and holds the permission (ADR 0012), and the target is
+eligible. Every later statement requires that row. Later CMS features must use it too, and must not
+check access again after changing it.
 
 **Better Auth's HTTP handler is not mounted.** Astro Actions call its server API directly, so none of
 its endpoints is reachable and there is no allowlist to maintain. Sign-up is disabled, and a session

@@ -36,6 +36,8 @@ export const signInSchema = z.object({
     .string({ error: message('auth.error.passwordRequired') })
     .min(1, message('auth.error.passwordRequired'))
     .max(PASSWORD_MAX_LENGTH, message('auth.error.passwordLong')),
+  /** Where to go afterwards. Never trusted: `returnPath` decides, and a bad value is ignored. */
+  next: z.string().optional(),
 });
 
 export const signOutSchema = z.object({ locale });

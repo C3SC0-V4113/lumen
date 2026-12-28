@@ -1,14 +1,20 @@
 /// <reference types="astro/client" />
 
-declare namespace App {
-  interface Locals {
-    errorPageFailed?: boolean;
-  }
-}
+import type { CurrentSession } from '@/features/auth/server/request';
 
-declare namespace Cloudflare {
-  interface Env {
-    /** A Worker secret, so Wrangler's generated types do not know it. It may be missing. */
-    BETTER_AUTH_SECRET?: string;
+declare global {
+  namespace App {
+    interface Locals {
+      errorPageFailed?: boolean;
+      /** Set by the guard on every request that needs a session, and only there. */
+      session?: CurrentSession;
+    }
+  }
+
+  namespace Cloudflare {
+    interface Env {
+      /** A Worker secret, so Wrangler's generated types do not know it. It may be missing. */
+      BETTER_AUTH_SECRET?: string;
+    }
   }
 }

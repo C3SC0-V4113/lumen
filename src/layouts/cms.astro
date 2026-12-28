@@ -1,0 +1,52 @@
+---
+import '../styles/global.css';
+
+import { FlashToast } from '../components/common/flash-toast';
+import { CmsShell } from '../features/cms/components/cms-shell';
+import { loadShell } from '../features/cms/server/shell';
+import { t, type Locale } from '../i18n';
+
+interface Props {
+  lang: Locale;
+  title: string;
+}
+
+const { lang, title } = Astro.props;
+const shell = await loadShell(Astro);
+---
+
+<html lang={lang} data-surface="cms">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{`${title} — Lumen CMS`}</title>
+    <script is:inline>
+      (() => {
+        const surface = document.documentElement.dataset.surface;
+        const fallback = surface === 'site' ? 'dark' : 'light';
+        const key = `lumen:${surface}:theme`;
+        try {
+          const stored = localStorage.getItem(key);
+          document.documentElement.classList.toggle(
+            'dark',
+            stored === 'dark' || (stored !== 'light' && fallback === 'dark')
+          );
+        } catch {
+          document.documentElement.classList.toggle('dark', fallback === 'dark');
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <a
+      href="#main-content"
+      class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50"
+    >
+      {t(lang, 'common.skipToContent')}
+    </a>
+    <CmsShell client:load lang={lang} pathname={Astro.url.pathname} title={title} {...shell}>
+      <slot />
+    </CmsShell>
+    <FlashToast client:idle lang={lang} />
+  </body>
+</html>

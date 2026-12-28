@@ -7,8 +7,14 @@ import { isSecureRequest } from './cookies';
 import { usableSecret } from './crypto';
 import { readSession } from './session';
 
+import type { Actor } from './audit';
 import type { CurrentUser } from './auth';
 import type { APIContext } from 'astro';
+
+export interface CurrentSession {
+  user: CurrentUser;
+  actor: Actor;
+}
 
 type RequestContext = Pick<APIContext, 'cookies' | 'request' | 'url'>;
 
@@ -35,7 +41,7 @@ export function applySetCookies(cookies: RequestContext['cookies'], setCookies: 
  * The live session behind the request, or null. Any failure reads as signed out. Call it before the
  * response starts, because it may renew the session cookie.
  */
-export async function getCurrentSession(context: RequestContext) {
+export async function getCurrentSession(context: RequestContext): Promise<CurrentSession | null> {
   try {
     const environment = authEnvironment(context.url);
     if (!environment) return null;
