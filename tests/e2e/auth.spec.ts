@@ -423,6 +423,76 @@ test('stops repeated failures from one address, without blocking other addresses
   await context.close();
 });
 
+test('a reset returns known browsers to the shared limits and trusts only the new one', async ({
+  playwright,
+}, info) => {
+  const email = `device-${info.project.name}@e2e.test`;
+  // Everybody is on one network, so its counters are shared.
+  const network = { extraHTTPHeaders: { origin, 'cf-connecting-ip': randomAddress() } };
+  const newBrowser = () => playwright.request.newContext({ baseURL: origin, ...network });
+  const post = async (
+    request: APIRequestContext,
+    page: string,
+    action: string,
+    fields: Record<string, string>
+  ) => {
+    const html = await (await request.get(page)).text();
+    const csrf = /name="csrf"[^>]*value="([^"]+)"/.exec(html)?.[1] ?? '';
+    return request.post(`/_actions/auth.${action}`, { multipart: { ...fields, csrf } });
+  };
+  const signInStatus = async (request: APIRequestContext, value: string) => {
+    const response = await post(request, '/cms/login', 'signIn', { email, password: value });
+    return response.status();
+  };
+  const signOut = (request: APIRequestContext) =>
+    request.post('/_actions/auth.signOut', { multipart: { locale: 'en' } });
+  const deviceId = async (request: APIRequestContext) => {
+    const { cookies } = await request.storageState();
+    return cookies.find(({ name }) => name === 'lumen.device')?.value.split('.')[0];
+  };
+
+  const old = await newBrowser();
+  expect(await signInStatus(old, password)).toBe(200);
+  const firstId = await deviceId(old);
+  expect(firstId).toBeTruthy();
+  await signOut(old);
+  expect(await signInStatus(old, password)).toBe(200);
+  // The same browser keeps its counter instead of getting a new one each time.
+  expect(await deviceId(old)).toBe(firstId);
+  await signOut(old);
+
+  const admin = await newBrowser();
+  const adminSignIn = await post(admin, '/cms/login', 'signIn', {
+    email: 'admin@e2e.test',
+    password,
+  });
+  expect(adminSignIn.status()).toBe(200);
+  const created = await admin.post('/_actions/auth.createPasswordReset', {
+    data: { userId: `e2e-device-${info.project.name}` },
+  });
+  const link = linkFrom(await created.text());
+  const recovered = await newBrowser();
+  const reset = await post(recovered, `/cms/reset${link.search}`, 'resetPassword', {
+    token: link.searchParams.get('token') ?? '',
+    password: nextPassword,
+    confirmPassword: nextPassword,
+  });
+  expect(reset.status()).toBe(200);
+
+  // The old cookie falls back to eight attempts per account and network, not ten of its own.
+  for (let attempt = 0; attempt < 8; attempt += 1)
+    expect(await signInStatus(old, 'wrong')).toBe(401);
+  expect(await signInStatus(old, nextPassword)).toBe(429);
+
+  // The browser that used the link is unaffected, and has ten attempts.
+  expect(await signInStatus(recovered, nextPassword)).toBe(200);
+  await signOut(recovered);
+  for (let attempt = 0; attempt < 10; attempt += 1)
+    expect(await signInStatus(recovered, 'wrong')).toBe(401);
+  expect(await signInStatus(recovered, nextPassword)).toBe(429);
+  await Promise.all([old.dispose(), admin.dispose(), recovered.dispose()]);
+});
+
 test('hides the CMS and the auth library, and protects every response', async ({ request }) => {
   const expectations = {
     '/cms': 404,

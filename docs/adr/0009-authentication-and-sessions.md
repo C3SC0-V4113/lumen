@@ -64,7 +64,10 @@ fixed 15-minute windows:
 
 Successful sign-ins are refunded, within the window that counted them. A browser that has signed in, or
 used a link, gets a signed cookie that moves its attempts to its own counter. It grants no access.
-Without it, anybody could keep an owner locked out by failing on purpose, from anywhere or from the
+The cookie is bound to the user and to the credential version that the password or link proved, so a
+reset, a deactivation or a role change returns old browsers to the shared counters. Signing in again
+keeps the same counter.
+Without that cookie, anybody could keep an owner locked out by failing on purpose, from anywhere or from the
 same office; with it, known browsers are unaffected and an admin's reset link always restores access.
 
 The network comes only from `cf-connecting-ip`, which Cloudflare sets. Headers a client can write, such

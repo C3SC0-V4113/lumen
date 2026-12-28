@@ -6,6 +6,7 @@ import { user } from '@/db/schema';
 import { auditEntry } from './audit';
 import { createAuth } from './auth';
 import { purgeExpiredLimits, refundAttempt, reserveAttempt, signInLimits } from './rate-limit';
+import { trustedDeviceId, type ProvenAccount } from './trusted-device';
 
 import type { Db } from '@/db';
 
@@ -17,11 +18,14 @@ interface SignInOptions {
   origin: string;
   headers: Headers;
   network: string | null;
-  deviceId: string | null;
+  /** The browser's device cookie, not yet checked. */
+  device: string | null;
 }
 
 type SignInOutcome =
-  { kind: 'signed-in'; setCookies: string[] } | { kind: 'rejected' } | { kind: 'limited' };
+  | { kind: 'signed-in'; setCookies: string[]; device: ProvenAccount & { id: string | null } }
+  | { kind: 'rejected' }
+  | { kind: 'limited' };
 
 async function purgeExpired(db: Db) {
   await Promise.all([
@@ -35,26 +39,24 @@ async function purgeExpired(db: Db) {
 }
 
 export async function signIn(
-  { db, secret, origin, headers, network, deviceId }: SignInOptions,
+  { db, secret, origin, headers, network, device }: SignInOptions,
   { email, password }: { email: string; password: string }
 ): Promise<SignInOutcome> {
-  const limits = signInLimits(secret, { email, network, deviceId });
   // The version is read before the password check. A reset or deactivation that lands in between
   // raises it, and the session created below is then void from the start.
-  const [reserved, [account]] = await Promise.all([
-    reserveAttempt(db, limits),
-    db
-      .select({ id: user.id, active: user.active, credentialVersion: user.credentialVersion })
-      .from(user)
-      .where(eq(user.email, email))
-      .limit(1),
-  ]);
+  const [account] = await db
+    .select({ userId: user.id, active: user.active, credentialVersion: user.credentialVersion })
+    .from(user)
+    .where(eq(user.email, email))
+    .limit(1);
+  const deviceId = trustedDeviceId(device, secret, account);
+  const reserved = await reserveAttempt(db, signInLimits(secret, { email, network, deviceId }));
   const audit = (action: 'auth.sign_in' | 'auth.sign_in_failed' | 'auth.sign_in_limited') =>
     auditEntry(db, {
       action,
-      actorId: action === 'auth.sign_in' ? (account?.id ?? null) : null,
+      actorId: action === 'auth.sign_in' ? (account?.userId ?? null) : null,
       entityType: 'user',
-      entityId: account?.id ?? 'unknown',
+      entityId: account?.userId ?? 'unknown',
     });
 
   await purgeExpired(db);
@@ -84,7 +86,12 @@ export async function signIn(
     await audit('auth.sign_in_failed');
     return { kind: 'rejected' };
   }
+  // Better Auth found the account, so it exists; only a deletion in between could say otherwise.
+  if (!account) return { kind: 'rejected' };
   await audit('auth.sign_in');
   await refundAttempt(db, reserved.reservations);
-  return { kind: 'signed-in', setCookies };
+  // The version read above is the one this password proved. If a reset overtook it, the device is
+  // not trusted either.
+  const { userId, credentialVersion } = account;
+  return { kind: 'signed-in', setCookies, device: { userId, credentialVersion, id: deviceId } };
 }

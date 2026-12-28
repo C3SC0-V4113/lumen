@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { hashLinkToken, usableSecret } from '@/features/auth/server/crypto';
 import { issueCsrfToken, verifyCsrfToken } from '@/features/auth/server/csrf';
-import { trustDevice, trustedDeviceId } from '@/features/auth/server/trusted-device';
+import { deviceCookie, trustDevice, trustedDeviceId } from '@/features/auth/server/trusted-device';
 import { authErrorKey, knownFieldErrors } from '@/features/auth/shared/messages';
 import { newPasswordSchema, signInSchema } from '@/features/auth/shared/schemas';
 
@@ -85,14 +85,28 @@ describe('CSRF token', () => {
 });
 
 describe('trusted device', () => {
-  it('belongs to one address and expires', () => {
+  const ana = { userId: 'ana', credentialVersion: 3 };
+
+  it('belongs to one account at one credential version, and expires', () => {
     const { jar } = cookieJar();
     const now = Date.now();
-    trustDevice(jar, secret, 'ana@example.com', true, now);
-    expect(trustedDeviceId(jar, secret, 'ana@example.com', true, now)).toMatch(/^[\w-]{43}$/);
-    expect(trustedDeviceId(jar, secret, 'ben@example.com', true, now)).toBeNull();
-    expect(trustedDeviceId(jar, `${secret}!`, 'ana@example.com', true, now)).toBeNull();
-    expect(trustedDeviceId(jar, secret, 'ana@example.com', true, now + 91 * 24 * HOUR)).toBeNull();
+    trustDevice(jar, secret, { ...ana, id: null }, true, now);
+    const cookie = deviceCookie(jar, true);
+    expect(trustedDeviceId(cookie, secret, ana, now)).toMatch(/^[\w-]{43}$/);
+    expect(trustedDeviceId(cookie, secret, { ...ana, userId: 'ben' }, now)).toBeNull();
+    expect(trustedDeviceId(cookie, secret, { ...ana, credentialVersion: 4 }, now)).toBeNull();
+    expect(trustedDeviceId(cookie, secret, undefined, now)).toBeNull();
+    expect(trustedDeviceId(cookie, `${secret}!`, ana, now)).toBeNull();
+    expect(trustedDeviceId(cookie, secret, ana, now + 91 * 24 * HOUR)).toBeNull();
+    expect(trustedDeviceId(null, secret, ana, now)).toBeNull();
+  });
+
+  it('keeps its id when the browser signs in again', () => {
+    const { jar } = cookieJar();
+    trustDevice(jar, secret, { ...ana, id: null }, true);
+    const id = trustedDeviceId(deviceCookie(jar, true), secret, ana);
+    trustDevice(jar, secret, { ...ana, id }, true);
+    expect(trustedDeviceId(deviceCookie(jar, true), secret, ana)).toBe(id);
   });
 });
 

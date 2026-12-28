@@ -6,6 +6,7 @@ import { auditEntry, claimAsAdmin, claimedBy, value, type Actor } from './audit'
 import { hashLinkToken, randomToken } from './crypto';
 import { linkLimits, purgeExpiredLimits, reserveAttempt } from './rate-limit';
 
+import type { ProvenAccount } from './trusted-device';
 import type { CreateInvitationInput } from '../shared/schemas';
 import type { Db } from '@/db';
 
@@ -116,7 +117,9 @@ function invitationStatements(
           claim.granted
         )
       ),
-    db.delete(invitation).where(lt(invitation.expiresAt, new Date(now - RETENTION_MS))),
+    db
+      .delete(invitation)
+      .where(and(lt(invitation.expiresAt, new Date(now - RETENTION_MS)), claim.granted)),
   ] as const;
 }
 
@@ -219,7 +222,9 @@ export async function createPasswordReset(db: Db, actor: Actor, userId: string, 
           claim.granted
         )
       ),
-    db.delete(passwordReset).where(lt(passwordReset.expiresAt, new Date(now - RETENTION_MS))),
+    db
+      .delete(passwordReset)
+      .where(and(lt(passwordReset.expiresAt, new Date(now - RETENTION_MS)), claim.granted)),
   ]);
   if (claimed.length === 0) return null;
   return { token, expiresAt: new Date(now + PASSWORD_RESET_TTL_MS) };
@@ -248,14 +253,14 @@ export async function findPasswordResetEmail(db: Db, token: string, now = Date.n
 /**
  * Spends an invitation and creates its account. The claim, the account and the audit row are one
  * D1 batch, which is a transaction: of two concurrent requests only one claims the row, and the
- * other's inserts select nothing. Returns the new account's email, or null for any unusable link.
+ * other's inserts select nothing. Returns the new account, or null for any unusable link.
  */
 export async function acceptInvitation(
   db: Db,
   { token, password }: { token: string; password: string },
   hashPassword: HashPassword,
   clock: () => number = Date.now
-) {
+): Promise<ProvenAccount | null> {
   // Checked first so that made-up tokens never reach the expensive hash.
   if (!(await findInvitationEmail(db, token, clock()))) return null;
   const passwordHash = await hashPassword(password);
@@ -268,7 +273,7 @@ export async function acceptInvitation(
         .update(invitation)
         .set({ usedAt: new Date(now), claimId: userId })
         .where(usableInvitation(db, hashLinkToken('invitation', token), now))
-        .returning({ email: invitation.email }),
+        .returning({ id: invitation.id }),
       db.insert(user).select(
         db
           .select({
@@ -321,7 +326,7 @@ export async function acceptInvitation(
           .where(claimed)
       ),
     ]);
-    return winner[0]?.email ?? null;
+    return winner.length > 0 ? { userId, credentialVersion: 1 } : null;
   } catch (error) {
     // The address got an account after the invitation was created. The batch rolled back.
     if (isUniqueViolation(error)) return null;
@@ -333,25 +338,24 @@ export async function acceptInvitation(
  * Spends a reset link. In one transaction it replaces the password, voids every session through
  * the credential version, deletes them and revokes the user's other pending links. A sign-in that
  * checked the old password just before still carries the old version, so its session is void too.
+ * Returns the account at its new version.
  */
 export async function redeemPasswordReset(
   db: Db,
   { token, password }: { token: string; password: string },
   hashPassword: HashPassword,
   clock: () => number = Date.now
-) {
-  const email = await findPasswordResetEmail(db, token, clock());
-  if (!email) return null;
+): Promise<ProvenAccount | null> {
+  if (!(await findPasswordResetEmail(db, token, clock()))) return null;
   const passwordHash = await hashPassword(password);
   const now = clock();
   const claimId = crypto.randomUUID();
   const claimedUser = sql`(SELECT user_id FROM password_reset WHERE claim_id = ${claimId})`;
-  const [claimed] = await db.batch([
+  const [, , [changed]] = await db.batch([
     db
       .update(passwordReset)
       .set({ usedAt: new Date(now), claimId })
-      .where(usablePasswordReset(db, hashLinkToken('password_reset', token), now))
-      .returning({ id: passwordReset.id }),
+      .where(usablePasswordReset(db, hashLinkToken('password_reset', token), now)),
     db
       .update(account)
       .set({ password: passwordHash, updatedAt: new Date(now) })
@@ -359,7 +363,8 @@ export async function redeemPasswordReset(
     db
       .update(user)
       .set({ credentialVersion: sql`credential_version + 1`, updatedAt: new Date(now) })
-      .where(eq(user.id, claimedUser)),
+      .where(eq(user.id, claimedUser))
+      .returning({ userId: user.id, credentialVersion: user.credentialVersion }),
     db.delete(session).where(eq(session.userId, claimedUser)),
     db
       .update(passwordReset)
@@ -385,7 +390,7 @@ export async function redeemPasswordReset(
         .where(eq(passwordReset.claimId, claimId))
     ),
   ]);
-  return claimed.length > 0 ? email : null;
+  return changed ?? null;
 }
 
 function isUniqueViolation(error: unknown): boolean {
@@ -393,7 +398,8 @@ function isUniqueViolation(error: unknown): boolean {
   return error.message.includes('UNIQUE constraint failed') || isUniqueViolation(error.cause);
 }
 
-type LinkOutcome = { kind: 'saved'; email: string } | { kind: 'invalid' } | { kind: 'limited' };
+type LinkOutcome =
+  { kind: 'saved'; account: ProvenAccount } | { kind: 'invalid' } | { kind: 'limited' };
 
 const purposes = {
   invitation: { hash: 'invitation', find: findInvitationEmail, spend: acceptInvitation },
@@ -420,6 +426,6 @@ export async function setPasswordFromLink(
   const reserved = await reserveAttempt(db, linkLimits(secret, { tokenHash, network }));
   await purgeExpiredLimits(db);
   if (!reserved.allowed) return { kind: 'limited' };
-  const email = usable ? await spend(db, input, hashPassword) : null;
-  return email ? { kind: 'saved', email } : { kind: 'invalid' };
+  const proven = usable ? await spend(db, input, hashPassword) : null;
+  return proven ? { kind: 'saved', account: proven } : { kind: 'invalid' };
 }

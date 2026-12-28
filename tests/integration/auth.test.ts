@@ -35,6 +35,7 @@ import {
 } from '../../src/features/auth/server/rate-limit';
 import { endSession, readSession } from '../../src/features/auth/server/session';
 import { signIn } from '../../src/features/auth/server/sign-in';
+import { trustDevice } from '../../src/features/auth/server/trusted-device';
 import { setUserActive, setUserRole } from '../../src/features/auth/server/users';
 import { createLocalD1 } from '../helpers/d1';
 
@@ -96,14 +97,28 @@ async function openSession(userId: string): Promise<Actor> {
   return { userId, sessionId };
 }
 
+/** The cookie of a browser that has just proved this account. */
+async function deviceCookieOf(userId: string) {
+  const [{ credentialVersion }] = await db.select().from(user).where(eq(user.id, userId));
+  let cookie = '';
+  const jar = {
+    get: () => undefined,
+    set: (_name: string, written: string) => {
+      cookie = written;
+    },
+  };
+  trustDevice(jar, secret, { userId, credentialVersion, id: null }, true);
+  return cookie;
+}
+
 function attempt(
   email: string,
   attemptPassword = password,
   network: string | null = '203.0.113.1',
-  deviceId: string | null = null
+  device: string | null = null
 ) {
   return signIn(
-    { db, secret, origin, headers: new Headers(), network, deviceId },
+    { db, secret, origin, headers: new Headers(), network, device },
     { email, password: attemptPassword }
   );
 }
@@ -187,8 +202,11 @@ describe('sign-in', () => {
     const { email } = await addUser('ana');
     const inactive = await addUser('ben');
     await db.update(user).set({ active: false }).where(eq(user.id, inactive.id));
+    await addUser('cleo');
     const queries: string[] = [];
     const logged = drizzle(d1, { schema, logger: { logQuery: (query) => queries.push(query) } });
+    // A cookie that belongs to somebody else says nothing about the address either.
+    const device = await deviceCookieOf('cleo');
     const queriesFor = async (address: string) => {
       queries.length = 0;
       const outcome = await signIn(
@@ -198,7 +216,7 @@ describe('sign-in', () => {
           origin,
           headers: new Headers(),
           network: '192.0.2.9',
-          deviceId: null,
+          device,
         },
         { email: address, password: 'not the password' }
       );
@@ -311,9 +329,9 @@ describe('invitations', () => {
       acceptInvitation(db, { token, password: nextPassword }, hashPassword),
     ]);
 
-    expect(results.filter(Boolean)).toEqual([invite.email]);
     const created = await db.select().from(user).where(eq(user.email, invite.email));
     expect(created).toHaveLength(1);
+    expect(results.filter(Boolean)).toEqual([{ userId: created[0].id, credentialVersion: 1 }]);
     expect(created[0]).toMatchObject({ role: 'editor', active: true, credentialVersion: 1 });
     expect(await db.select().from(account).where(eq(account.userId, created[0].id))).toHaveLength(
       1
@@ -338,7 +356,7 @@ describe('invitations', () => {
     expect(await redeemPasswordReset(db, { token, password }, hashPassword)).toBeNull();
 
     expect(await findInvitationEmail(db, token)).toBe(invite.email);
-    expect(await acceptInvitation(db, { token, password }, hashPassword)).toBe(invite.email);
+    expect(await acceptInvitation(db, { token, password }, hashPassword)).not.toBeNull();
     expect(await acceptInvitation(db, { token, password }, hashPassword)).toBeNull();
     expect(await createInvitation(db, admin.actor, invite)).toBeNull();
   });
@@ -390,7 +408,7 @@ describe('password resets', () => {
       redeemPasswordReset(db, { token, password: nextPassword }, hashPassword),
     ]);
 
-    expect(results.filter(Boolean)).toEqual([ana.email]);
+    expect(results.filter(Boolean)).toEqual([{ userId: ana.id, credentialVersion: 2 }]);
     expect(await current(headers)).toBeNull();
     expect((await current(adminHeaders))?.user.id).toBe(admin.id);
     expect(await db.select().from(session).where(eq(session.userId, ana.id))).toEqual([]);
@@ -468,6 +486,34 @@ describe('admin changes', () => {
     audit: await db.select().from(auditLog),
   });
 
+  /** Links old enough for the clean-up that comes with creating a new one. */
+  async function addForgottenLinks(createdBy: string, userId: string) {
+    const expiresAt = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000);
+    const link = { createdBy, issuerVersion: 1, createdAt: expiresAt, expiresAt };
+    await db.batch([
+      db
+        .insert(invitation)
+        .values({ ...link, ...invite, id: 'old', tokenHash: 'old', email: 'old@example.com' }),
+      db
+        .insert(passwordReset)
+        .values({ ...link, id: 'old', tokenHash: 'old', userId, targetVersion: 1 }),
+    ]);
+  }
+  const forgottenLinks = async () => [
+    ...(await db.select().from(invitation).where(eq(invitation.id, 'old'))),
+    ...(await db.select().from(passwordReset).where(eq(passwordReset.id, 'old'))),
+  ];
+
+  it('remove links that expired a month ago when a new one is created', async () => {
+    const admin = await addAdmin('admin');
+    const ana = await addUser('ana');
+    await addForgottenLinks(admin.id, ana.id);
+    await createInvitation(db, admin.actor, invite);
+    expect(await forgottenLinks()).toHaveLength(1);
+    await createPasswordReset(db, admin.actor, ana.id);
+    expect(await forgottenLinks()).toEqual([]);
+  });
+
   // Each one commits after the action has checked the session and before it writes.
   const lostAccess: Array<[string, (admin: Actor, boss: Actor) => Promise<unknown>]> = [
     ['signed out', (admin) => db.delete(session).where(eq(session.id, admin.sessionId))],
@@ -500,6 +546,7 @@ describe('admin changes', () => {
     const pendingReset = await createPasswordReset(db, boss.actor, ana.id);
 
     await loseAccess(checked.actor, boss.actor);
+    await addForgottenLinks(boss.id, ana.id);
     const before = await everything();
 
     expect(await createInvitation(db, checked.actor, invite)).toBeNull();
@@ -530,6 +577,7 @@ describe('admin changes', () => {
     await addUser('ben');
     // A bare update, so that only the check at the time of writing can notice it.
     await db.update(user).set({ active: false }).where(eq(user.id, ana.id));
+    await addForgottenLinks(admin.id, ana.id);
     const before = await everything();
 
     expect(
@@ -608,6 +656,51 @@ describe('admin changes', () => {
 });
 
 describe('attempt limits', () => {
+  const changes: Array<[string, (admin: Actor, id: string) => Promise<unknown>]> = [
+    [
+      'a reset',
+      async (admin, id) => {
+        const link = await createPasswordReset(db, admin, id);
+        return redeemPasswordReset(db, { token: link?.token ?? '', password }, hashPassword);
+      },
+    ],
+    [
+      'a deactivation',
+      async (admin, id) => {
+        await setUserActive(db, admin, id, false);
+        return setUserActive(db, admin, id, true);
+      },
+    ],
+    ['a role change', (admin, id) => setUserRole(db, admin, id, 'translator')],
+  ];
+
+  it.each(changes)('return known browsers to the shared limits after %s', async (_case, change) => {
+    const admin = await addAdmin('admin');
+    const { id, email } = await addUser('ana');
+    const old = await deviceCookieOf(id);
+    for (let index = 0; index < 9; index += 1) await attempt(email, 'wrong');
+    expect((await attempt(email, password, undefined, old)).kind).toBe('signed-in');
+
+    await change(admin.actor, id);
+    expect((await attempt(email, password, undefined, old)).kind).toBe('limited');
+    const fresh = await deviceCookieOf(id);
+    expect((await attempt(email, password, undefined, fresh)).kind).toBe('signed-in');
+  });
+
+  it('trust a browser at the version its password proved, not at a newer one', async () => {
+    const admin = await addAdmin('admin');
+    const { id, email } = await addUser('ana');
+    // The reset commits while the old password is being checked.
+    vi.mocked(verifyPassword).mockImplementationOnce(async () => {
+      const link = await createPasswordReset(db, admin.actor, id);
+      const input = { token: link?.token ?? '', password: nextPassword };
+      await redeemPasswordReset(db, input, hashPassword);
+      return true;
+    });
+    const outcome = await attempt(email);
+    expect(outcome).toMatchObject({ device: { userId: id, credentialVersion: 1 } });
+  });
+
   it.each([['198.51.100.1'], [null]])(
     'let a known browser and a usable link through a saturated network (%s)',
     async (network) => {
@@ -628,14 +721,19 @@ describe('attempt limits', () => {
       expect(await guess()).toEqual({ kind: 'limited' });
       expect((await attempt(ana.email, password, network)).kind).toBe('limited');
 
-      expect((await attempt(ana.email, password, network, 'known')).kind).toBe('signed-in');
+      expect((await attempt(ana.email, password, network, await deviceCookieOf(ana.id))).kind).toBe(
+        'signed-in'
+      );
       const saved = await setPasswordFromLink(
         { db, secret, network },
         'password-reset',
         { token: reset?.token ?? '', password: nextPassword },
         hashPassword
       );
-      expect(saved).toEqual({ kind: 'saved', email: ana.email });
+      expect(saved).toEqual({
+        kind: 'saved',
+        account: { userId: ana.id, credentialVersion: 2 },
+      });
       // Requests without an address never use up a real network's attempts, or the reverse.
       const elsewhere = network ? null : '198.51.100.1';
       expect((await attempt(ana.email, nextPassword, elsewhere)).kind).toBe('signed-in');
@@ -643,9 +741,10 @@ describe('attempt limits', () => {
   );
 
   it('still limit a known browser and a usable link on their own counters', async () => {
-    const { email } = await addUser('ana');
-    for (let index = 0; index < 10; index += 1) await attempt(email, 'wrong', null, 'known');
-    expect((await attempt(email, password, null, 'known')).kind).toBe('limited');
+    const { id, email } = await addUser('ana');
+    const device = await deviceCookieOf(id);
+    for (let index = 0; index < 10; index += 1) await attempt(email, 'wrong', null, device);
+    expect((await attempt(email, password, null, device)).kind).toBe('limited');
     expect(linkLimits(secret, { tokenHash: 'x', network: null })).toMatchObject([{ max: 10 }]);
   });
 
@@ -705,13 +804,15 @@ describe('attempt limits', () => {
   });
 
   it('keeps a known device able to sign in while the account counter is exhausted', async () => {
-    const { email } = await addUser('ana');
+    const { id, email } = await addUser('ana');
     const limits = signInLimits(secret, { email, network: 'x', deviceId: null });
     const accountLimit = limits.slice(-1);
     for (let index = 0; index < 41; index += 1) await reserveAttempt(db, accountLimit);
 
     expect((await attempt(email)).kind).toBe('limited');
-    expect((await attempt(email, password, '192.0.2.4', 'known')).kind).toBe('signed-in');
+    expect((await attempt(email, password, '192.0.2.4', await deviceCookieOf(id))).kind).toBe(
+      'signed-in'
+    );
   });
 
   it('reopens after the window, refunds successes and purges old rows', async () => {

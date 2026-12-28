@@ -34,7 +34,7 @@ async function savePassword(
 
   const { secret, secure } = environment;
   // Following an admin's link always leaves a way in, even while someone attacks the account.
-  trustDevice(context.cookies, secret, outcome.email, secure);
+  trustDevice(context.cookies, secret, { ...outcome.account, id: null }, secure);
   context.cookies.set(
     FLASH_COOKIE_NAME,
     flashCookieValue({ type: 'success', title: t(input.locale, 'auth.passwordSaved') }),

@@ -23,7 +23,7 @@ const statements = [
    WHEN OLD.user_id = 'e2e-stuck' AND OLD.expires_at > unixepoch() * 1000
    BEGIN SELECT RAISE(ABORT, 'unavailable'); END;`,
 ];
-// Two tests change a password, so each browser project gets accounts of its own for them.
+// Three tests change a password, so each browser project gets accounts of its own for them.
 const accounts = [
   ['admin', 'admin'],
   ['editor', 'editor'],
@@ -31,6 +31,7 @@ const accounts = [
   ...['chromium', 'firefox', 'webkit'].flatMap((project) => [
     [`reset-${project}`, 'editor'],
     [`plain-${project}`, 'editor'],
+    [`device-${project}`, 'editor'],
   ]),
 ];
 for (const [name, role] of accounts) {

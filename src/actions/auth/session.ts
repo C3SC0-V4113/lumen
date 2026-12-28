@@ -4,7 +4,7 @@ import { cookieName } from '@/features/auth/server/cookies';
 import { applySetCookies } from '@/features/auth/server/request';
 import { endSession } from '@/features/auth/server/session';
 import { signIn as signInWithPassword } from '@/features/auth/server/sign-in';
-import { trustDevice, trustedDeviceId } from '@/features/auth/server/trusted-device';
+import { deviceCookie, trustDevice } from '@/features/auth/server/trusted-device';
 import { signInSchema, signOutSchema } from '@/features/auth/shared/schemas';
 import { getLocalizedPath } from '@/i18n';
 
@@ -22,14 +22,14 @@ export const signIn = defineAction({
         {
           ...environment,
           headers: context.request.headers,
-          deviceId: trustedDeviceId(context.cookies, secret, input.email, secure),
+          device: deviceCookie(context.cookies, secure),
         },
         input
       );
       if (outcome.kind === 'limited') throw new ActionError({ code: 'TOO_MANY_REQUESTS' });
       if (outcome.kind === 'rejected') throw new ActionError({ code: 'UNAUTHORIZED' });
       applySetCookies(context.cookies, outcome.setCookies);
-      trustDevice(context.cookies, secret, input.email, secure);
+      trustDevice(context.cookies, secret, outcome.device, secure);
       return { location: getLocalizedPath('/cms', input.locale) };
     }),
 });
