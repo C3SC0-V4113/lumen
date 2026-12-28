@@ -66,7 +66,7 @@ const groups = [
                   href={getLocalizedPath(`/jobs/${job.slug}`, lang)}
                 >
                   <span class="flex flex-wrap items-center gap-2">
-                    <Badge variant={job.status === 'open' ? 'default' : 'secondary'}>
+                    <Badge variant={job.status === 'open' ? 'default' : 'outline'}>
                       {t(lang, jobStatusKeys[job.status as keyof typeof jobStatusKeys])}
                     </Badge>
                     <span class="font-mono text-xs tracking-wider text-muted-foreground uppercase">

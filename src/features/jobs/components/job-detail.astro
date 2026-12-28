@@ -61,7 +61,7 @@ const status = job.status as keyof typeof jobStatusKeys;
 
       <header class="flex flex-col gap-4">
         <p class="flex flex-wrap items-center gap-3">
-          <Badge variant={status === 'open' ? 'default' : 'secondary'}>
+          <Badge variant={status === 'open' ? 'default' : 'outline'}>
             {t(lang, jobStatusKeys[status])}
           </Badge>
           <span class="font-mono text-sm tracking-widest text-primary uppercase">
