@@ -72,7 +72,7 @@ const spanish = new URL(getLocalizedPath(Astro.url.pathname, 'es'), SITE_URL).to
     >
       <Logo href={getLocalizedPath('/', lang)} label="Lumen" />
       <div class="flex items-center gap-2 md:gap-6">
-        <SiteNav client:load lang={lang} />
+        <SiteNav client:load lang={lang} pathname={Astro.url.pathname} />
         <Prefs client:load lang={lang} surface="site" />
         <a
           href={getLocalizedPath('/driftlight', lang) + '#wishlist'}

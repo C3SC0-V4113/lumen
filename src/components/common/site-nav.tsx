@@ -1,8 +1,15 @@
 import { Menu } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import {
+  NavigationMenu,
+  NavigationMenuItem,
+  NavigationMenuLink,
+  NavigationMenuList,
+} from '@/components/ui/navigation-menu';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { getLocalizedPath, t, type Locale } from '@/i18n';
+import { navCurrent } from '@/lib/nav';
 
 const nav = [
   ['site.nav.driftlight', '/driftlight'],
@@ -10,20 +17,54 @@ const nav = [
   ['site.nav.pressKit', '/press-kit'],
 ] as const;
 
-export function SiteNav({ lang }: { lang: Locale }) {
+function NavLinks({
+  lang,
+  pathname,
+  wishlist = false,
+}: {
+  lang: Locale;
+  pathname: string;
+  wishlist?: boolean;
+}) {
+  return (
+    <NavigationMenuList role="list" className="flex-col items-stretch md:flex-row">
+      {nav.map(([key, href]) => {
+        const current = navCurrent(pathname, href);
+        return (
+          <NavigationMenuItem key={href}>
+            <NavigationMenuLink
+              active={current !== undefined}
+              aria-current={
+                current === 'page' ? 'page' : current === 'section' ? 'true' : undefined
+              }
+              className="min-h-11"
+              href={getLocalizedPath(href, lang)}
+            >
+              {t(lang, key)}
+            </NavigationMenuLink>
+          </NavigationMenuItem>
+        );
+      })}
+      {wishlist && (
+        <NavigationMenuItem>
+          <NavigationMenuLink
+            className="min-h-11"
+            href={getLocalizedPath('/driftlight', lang) + '#wishlist'}
+          >
+            {t(lang, 'home.wishlist')}
+          </NavigationMenuLink>
+        </NavigationMenuItem>
+      )}
+    </NavigationMenuList>
+  );
+}
+
+export function SiteNav({ lang, pathname }: { lang: Locale; pathname: string }) {
   return (
     <>
-      <nav aria-label={t(lang, 'site.nav.label')} className="hidden items-center gap-7 md:flex">
-        {nav.map(([key, href]) => (
-          <a
-            key={href}
-            className="text-sm text-muted-foreground transition-colors hover:text-foreground"
-            href={getLocalizedPath(href, lang)}
-          >
-            {t(lang, key)}
-          </a>
-        ))}
-      </nav>
+      <NavigationMenu aria-label={t(lang, 'site.nav.label')} className="hidden md:flex">
+        <NavLinks lang={lang} pathname={pathname} />
+      </NavigationMenu>
       <div className="md:hidden">
         <Sheet>
           <SheetTrigger
@@ -38,23 +79,17 @@ export function SiteNav({ lang }: { lang: Locale }) {
             <Menu aria-hidden="true" data-icon="inline-start" />
           </SheetTrigger>
           <SheetContent side="right">
-            <div className="space-y-4 p-6">
+            <div className="flex flex-col gap-4 p-6">
               <SheetHeader>
                 <SheetTitle>{t(lang, 'site.nav.menu')}</SheetTitle>
               </SheetHeader>
-              <nav aria-label={t(lang, 'site.nav.label')} className="flex flex-col gap-5 px-4 py-4">
-                {nav.map(([key, href]) => (
-                  <a key={href} className="text-lg" href={getLocalizedPath(href, lang)}>
-                    {t(lang, key)}
-                  </a>
-                ))}
-                <a
-                  className="font-semibold text-primary"
-                  href={getLocalizedPath('/driftlight', lang) + '#wishlist'}
-                >
-                  {t(lang, 'home.wishlist')}
-                </a>
-              </nav>
+              <NavigationMenu
+                aria-label={t(lang, 'site.nav.label')}
+                orientation="vertical"
+                className="max-w-none flex-none justify-start"
+              >
+                <NavLinks lang={lang} pathname={pathname} wishlist />
+              </NavigationMenu>
             </div>
           </SheetContent>
         </Sheet>
