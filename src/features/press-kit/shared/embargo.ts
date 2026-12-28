@@ -1,17 +1,27 @@
 import type { RichText } from '../../content/shared/schemas';
 
-/**
- * An embargo holds while its time is in the future; a row without a time has none. A value that
- * is present but unreadable (an invalid date) also holds: the kit stays withheld until fixed.
- */
+/** An embargo holds while its time is in the future; a row without a time has none. */
 export function isEmbargoed(until: Date | null | undefined, now: Date): boolean {
-  if (!until) return false;
-  const time = until.getTime();
-  return Number.isNaN(time) || time > now.getTime();
+  return !!until && until.getTime() > now.getTime();
 }
 
-export function isReadableDate(value: Date | null | undefined): value is Date {
-  return !!value && !Number.isNaN(value.getTime());
+export type StoredEmbargo =
+  { kind: 'none' } | { kind: 'unreadable' } | { kind: 'date'; until: Date };
+
+/**
+ * Decides from the raw stored value and its SQLite storage class, before any date mapper can coerce
+ * it: no row or NULL means no embargo; only an integer of milliseconds that gives a valid date is
+ * a date; everything else (text, real, blob, out of range) is unreadable.
+ */
+export function classifyStoredEmbargo(raw: unknown, storageClass: string | null): StoredEmbargo {
+  if (storageClass === null || storageClass === 'null' || raw === null || raw === undefined) {
+    return { kind: 'none' };
+  }
+  if (storageClass !== 'integer' || typeof raw !== 'number' || !Number.isSafeInteger(raw)) {
+    return { kind: 'unreadable' };
+  }
+  const until = new Date(raw);
+  return Number.isNaN(until.getTime()) ? { kind: 'unreadable' } : { kind: 'date', until };
 }
 
 export function richTextParagraphs(value: RichText | null): string[] {

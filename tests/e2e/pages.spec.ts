@@ -212,6 +212,35 @@ test.describe('Press kit', () => {
     expect(copied?.[1]).toContain('bring light back to a dark coast');
   });
 
+  test('ignores the result of an older copy attempt', async ({ page }) => {
+    await page.addInitScript(() => {
+      const pending: Array<() => void> = [];
+      let calls = 0;
+      (window as Window & { __release?: () => void }).__release = () => pending.shift()?.();
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: () => {
+            calls += 1;
+            if (calls === 1) return new Promise<void>((resolve) => pending.push(resolve));
+            return Promise.reject(new Error('denied'));
+          },
+        },
+      });
+    });
+    await page.goto('/press-kit');
+    const button = page.getByRole('button', { name: 'Copy short description' });
+    const status = page.locator('#copy-status-short');
+    await button.click();
+    await button.click();
+    await expect(status).toContainText('Could not copy');
+    // The first attempt resolves late: it must neither show success nor erase the failure.
+    await page.evaluate(() => (window as Window & { __release?: () => void }).__release?.());
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 200)));
+    await expect(status).toContainText('Could not copy');
+    await expect(button.locator('svg')).toHaveClass(/lucide-copy/);
+  });
+
   test('reports a copy failure in Spanish instead of staying silent', async ({ page }) => {
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'clipboard', {
@@ -227,11 +256,11 @@ test.describe('Press kit', () => {
   test('wraps a very long press address inside 320px', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 800 });
     await page.goto('/press-kit');
-    await page.evaluate(() => {
-      const link = document.querySelector('dd a[href^="mailto:"]');
-      if (link)
-        link.textContent =
-          'communications-and-press-international-team@independentgamestudio.example';
+    const link = page.locator('dd a[href^="mailto:"]');
+    await expect(link).toHaveCount(1);
+    await link.evaluate((element) => {
+      element.textContent =
+        'communications-and-press-international-team@independentgamestudio.example';
     });
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth

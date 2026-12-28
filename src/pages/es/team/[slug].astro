@@ -7,19 +7,22 @@ import PersonNotFound from '../../../features/team/components/person-not-found.a
 import PersonProfile from '../../../features/team/components/person-profile.astro';
 import { isMemberPublic } from '../../../features/team/server/queries';
 import { loadPerson, loadPersonLocales } from '../../../features/team/server/views';
+import { parseMemberSlug } from '../../../features/team/shared/params';
 
 const db = getDb(env.DB);
-const view = await loadPerson(db, 'es', Astro.params.slug);
+// A malformed parameter is rejected before any lookup.
+const slug = parseMemberSlug(Astro.params.slug);
+const view = slug ? await loadPerson(db, 'es', slug) : null;
 // Public in English but hidden in Spanish: a detail page keeps the 404 and explains why.
-const englishOnly = !view && (await isMemberPublic(db, String(Astro.params.slug), 'en'));
+const englishOnly = !view && slug !== null && (await isMemberPublic(db, slug, 'en'));
 if (!view) Astro.response.status = 404;
-const alternates = view ? await loadPersonLocales(db, 'es', Astro.params.slug) : [];
+const alternates = view && slug ? await loadPersonLocales(db, 'es', slug) : [];
 ---
 
 {view ? (
   <PersonProfile lang="es" view={view} alternates={alternates} />
 ) : englishOnly ? (
-  <LocaleUnavailable lang="es" englishPath={`/team/${Astro.params.slug}`} />
+  <LocaleUnavailable lang="es" englishPath={`/team/${slug}`} />
 ) : (
   <PersonNotFound lang="es" />
 )}

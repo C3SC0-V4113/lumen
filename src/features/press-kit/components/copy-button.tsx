@@ -1,5 +1,5 @@
 import { Check, Copy } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 
@@ -19,23 +19,33 @@ interface CopyButtonProps {
  */
 export function CopyButton({ text, label, copiedLabel, failedLabel, statusId }: CopyButtonProps) {
   const [copied, setCopied] = useState(false);
+  const attempt = useRef(0);
+  const timer = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => window.clearTimeout(timer.current), []);
 
   function announce(message: string) {
     const region = document.getElementById(statusId);
     if (!region) return;
-    // Clearing first makes a repeated message announce again.
+    // Clearing first makes a repeated message announce again; a pending write is cancelled.
+    window.clearTimeout(timer.current);
     region.textContent = '';
-    window.setTimeout(() => {
+    timer.current = window.setTimeout(() => {
       region.textContent = message;
     }, 50);
   }
 
   async function copy() {
+    // Only the latest attempt may change the icon or the message.
+    attempt.current += 1;
+    const current = attempt.current;
     try {
       await navigator.clipboard.writeText(text);
+      if (current !== attempt.current) return;
       setCopied(true);
       announce(copiedLabel);
     } catch {
+      if (current !== attempt.current) return;
       setCopied(false);
       announce(failedLabel);
     }

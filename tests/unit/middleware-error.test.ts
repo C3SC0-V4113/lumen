@@ -55,4 +55,35 @@ describe('middleware failure path', () => {
     expect(await response.text()).toBe('Error interno del servidor');
     expect(response.headers.get('x-robots-tag')).toBe('noindex, nofollow');
   });
+
+  it('keeps the first language when the rewrite re-enters the middleware and fails again', async () => {
+    const locals: { errorLocale?: string; errorPageFailed?: boolean } = {};
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const reenter = async (): Promise<Response> =>
+      onRequest(
+        {
+          url: new URL('https://lumen.example/500'),
+          locals,
+          rewrite: async () => new Response('unreachable'),
+        },
+        async () => {
+          throw new Error('the error page failed too');
+        }
+      );
+    const response = await onRequest(
+      {
+        url: new URL('https://lumen.example/es/driftlight'),
+        locals,
+        rewrite: reenter,
+      },
+      async () => {
+        throw new Error('first failure');
+      }
+    );
+    logged.mockRestore();
+    expect(locals.errorLocale).toBe('es');
+    expect(response.status).toBe(500);
+    expect(await response.text()).toBe('Error interno del servidor');
+    expect(response.headers.get('content-language')).toBe('es');
+  });
 });

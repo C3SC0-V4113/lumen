@@ -8,6 +8,7 @@ import { loadJob, loadJobsIndex } from '../../src/features/jobs/server/views';
 import { loadPressKit } from '../../src/features/press-kit/server/views';
 import { collectSitemapEntries } from '../../src/features/seo/server/sitemap';
 import { isMemberPublic, listPublishedTeam } from '../../src/features/team/server/queries';
+import { loadPerson, loadPersonLocales } from '../../src/features/team/server/views';
 import { createTestDb } from '../helpers/db';
 
 const now = new Date('2026-12-28T12:00:00Z');
@@ -41,20 +42,35 @@ describe('review fixes: server views', () => {
       .where(where);
   }
 
-  it('withholds the press kit when the stored embargo date is unreadable', async () => {
-    const { db, sqlite } = await seeded();
-    sqlite.exec("INSERT INTO press_kit (id, embargo_until, status) VALUES (1, 'soon', 'idle')");
+  it('withholds the press kit for every stored value that is not an integer date', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    for (const lang of ['en', 'es'] as const) {
-      const view = await loadPressKit(db, lang, now);
-      expect(view).toMatchObject({ embargoed: true, until: null });
-      expect(JSON.stringify(view)).not.toContain('Driftlight');
+    for (const stored of ["'soon'", "X'00'", '1.5', "'1700000000000x'"]) {
+      const { db, sqlite } = await seeded();
+      sqlite.exec(
+        `INSERT INTO press_kit (id, embargo_until, status) VALUES (1, ${stored}, 'idle')`
+      );
+      for (const lang of ['en', 'es'] as const) {
+        const view = await loadPressKit(db, lang, now);
+        expect(view).toMatchObject({ embargoed: true, until: null });
+        expect(JSON.stringify(view)).not.toContain('Driftlight');
+      }
+      const paths = (await collectSitemapEntries(db, now)).map((entry) => entry.path);
+      expect(paths).not.toContain('/press-kit');
+      close?.();
     }
     expect(logged).toHaveBeenCalledWith(expect.stringContaining('embargo'));
     expect(JSON.stringify(logged.mock.calls)).not.toContain('soon');
     logged.mockRestore();
-    const paths = (await collectSitemapEntries(db, now)).map((entry) => entry.path);
-    expect(paths).not.toContain('/press-kit');
+  });
+
+  it('releases the kit for a valid past integer and holds it for a future one', async () => {
+    const { db, sqlite } = await seeded();
+    sqlite.exec(
+      `INSERT INTO press_kit (id, embargo_until, status) VALUES (1, ${now.getTime() - 1000}, 'idle')`
+    );
+    expect((await loadPressKit(db, 'en', now))?.embargoed).toBe(false);
+    sqlite.exec(`UPDATE press_kit SET embargo_until = ${now.getTime() + 60_000}`);
+    expect(await loadPressKit(db, 'en', now)).toMatchObject({ embargoed: true });
   });
 
   it('treats an absent row and a NULL embargo as no embargo', async () => {
@@ -156,5 +172,105 @@ describe('review fixes: server views', () => {
     expect(await loadJob(db, 'en', 'gameplay-programmer', now)).toBeNull();
     expect(await loadJob(db, 'en', 'nobody', now)).toBeNull();
     expect(await isMemberPublic(db, 'nobody', 'en')).toBe(false);
+  });
+
+  async function removeSnapshot(
+    db: Awaited<ReturnType<typeof seeded>>['db'],
+    entityId: string,
+    locale: 'en' | 'es'
+  ) {
+    await db
+      .delete(publishedSnapshot)
+      .where(and(eq(publishedSnapshot.entityId, entityId), eq(publishedSnapshot.locale, locale)));
+  }
+
+  it('serves nothing in Spanish when its English snapshot is gone', async () => {
+    for (const removeBoth of [false, true]) {
+      const { db } = await seeded();
+      await db.update(settings).set({ stalePolicy: 'hide' }).where(eq(settings.id, 1));
+      for (const id of ['driftlight', 'kai-moreno']) {
+        await removeSnapshot(db, id, 'en');
+        if (removeBoth) await removeSnapshot(db, id, 'es');
+      }
+      expect(await loadDriftlight(db, 'es')).toBeNull();
+      expect(await loadPressKit(db, 'es', now)).toBeNull();
+      expect(await isMemberPublic(db, 'kai-moreno', 'es')).toBe(false);
+      expect((await listPublishedTeam(db, 'es')).map((member) => member.slug)).not.toContain(
+        'kai-moreno'
+      );
+      const paths = (await collectSitemapEntries(db, now)).map((entry) => entry.path);
+      expect(paths).not.toContain('/driftlight');
+      expect(paths).not.toContain('/press-kit');
+      expect(paths).not.toContain('/team/kai-moreno');
+      close?.();
+    }
+  });
+
+  it('skips a snapshot key that is not a valid slug', async () => {
+    const { db } = await seeded();
+    for (const locale of ['en', 'es'] as const) {
+      await db
+        .update(publishedSnapshot)
+        .set({ entityId: 'bad_slug' })
+        .where(
+          and(
+            eq(publishedSnapshot.entityId, 'technical-sound-designer'),
+            eq(publishedSnapshot.locale, locale)
+          )
+        );
+      await db
+        .update(publishedSnapshot)
+        .set({ entityId: 'bad_person' })
+        .where(
+          and(eq(publishedSnapshot.entityId, 'kai-moreno'), eq(publishedSnapshot.locale, locale))
+        );
+    }
+    expect((await loadJobsIndex(db, 'es', now)).open).toEqual([]);
+    expect((await loadJobsIndex(db, 'es', now)).sourceOpenCount).toBe(0);
+    expect(await isMemberPublic(db, 'bad_person', 'en')).toBe(false);
+    const entries = (await collectSitemapEntries(db, now)).map((entry) => entry.path);
+    expect(entries).not.toContain('/jobs/bad_slug');
+    expect(entries.some((path) => path.includes('bad_'))).toBe(false);
+  });
+
+  it('keeps valid key and payload mismatches readable by key across games and people', async () => {
+    const { db } = await seeded();
+    await rewritePayload(db, 'driftlight', 'es', { slug: 'other-game' });
+    await rewritePayload(db, 'kai-moreno', 'es', { slug: 'kai' });
+    expect((await loadDriftlight(db, 'es'))?.game.slug).toBe('driftlight');
+    const person = await loadPerson(db, 'es', 'kai-moreno');
+    expect(person?.member.slug).toBe('kai-moreno');
+    expect([person?.previous?.slug, person?.next?.slug].join()).not.toContain('kai,');
+    expect(await loadPersonLocales(db, 'es', 'kai-moreno')).toEqual(['en', 'es']);
+    expect((await listPublishedTeam(db, 'es')).every((member) => member.slug !== 'kai')).toBe(true);
+  });
+
+  it('treats a blank grid heading as absent', async () => {
+    const { db } = await seeded();
+    const rows = await db
+      .select()
+      .from(publishedSnapshot)
+      .where(eq(publishedSnapshot.entityId, 'home'))
+      .all();
+    for (const row of rows) {
+      const data = JSON.parse(row.data) as {
+        sections: Array<{ kind: string; heading?: string | null }>;
+      };
+      for (const section of data.sections) if (section.kind === 'grid') section.heading = '   ';
+      await db
+        .update(publishedSnapshot)
+        .set({ data: JSON.stringify(data) })
+        .where(
+          and(
+            eq(publishedSnapshot.entityId, row.entityId),
+            eq(publishedSnapshot.locale, row.locale)
+          )
+        );
+    }
+    for (const lang of ['en', 'es'] as const) {
+      const view = await loadDriftlight(db, lang);
+      expect(view?.features?.heading).toMatch(lang === 'en' ? /Features/ : /Características/);
+      expect(view?.features?.headingIsContent).toBe(false);
+    }
   });
 });

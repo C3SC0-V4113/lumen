@@ -4,7 +4,9 @@ const mailbox =
 /** One mailbox (`local@domain`), or null. No lists, names or display parts. */
 export function parseMailbox(value: string): string | null {
   const address = value.trim();
-  return mailbox.test(address) ? address : null;
+  if (!mailbox.test(address) || /\p{Cc}/u.test(address)) return null;
+  const local = address.slice(0, address.lastIndexOf('@'));
+  return local.startsWith('.') || local.endsWith('.') || local.includes('..') ? null : address;
 }
 
 /**

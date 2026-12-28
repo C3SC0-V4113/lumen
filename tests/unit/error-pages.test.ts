@@ -19,7 +19,7 @@ describe('error pages', () => {
 
   it('keep the language of the failed request even if a rewrite drops the URL', () => {
     expect(read('src/middleware.ts')).toContain(
-      'context.locals.errorLocale = getLocaleFromUrl(url)'
+      'context.locals.errorLocale ??= getLocaleFromUrl(url)'
     );
     expect(read('src/pages/500.astro')).toContain('Astro.locals.errorLocale');
   });

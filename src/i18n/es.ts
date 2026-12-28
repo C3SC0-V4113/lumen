@@ -185,7 +185,7 @@ const es: Record<keyof typeof en, string> = {
   'error.500.body': 'Inténtalo de nuevo en un momento.',
   'locale.unavailable.title': 'Aún no disponible en español',
   'locale.unavailable.body':
-    'Esta página todavía no tiene traducción al español. Puedes leerla en inglés.',
+    'Esta página todavía no tiene una traducción actualizada al español. Puedes leerla en inglés.',
   'locale.unavailable.cta': 'Ver la versión en inglés',
   'error.home': 'Volver al inicio',
 };

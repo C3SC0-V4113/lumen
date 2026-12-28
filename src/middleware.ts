@@ -29,7 +29,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
       '[middleware] Request failed:',
       error instanceof Error ? error.name : 'Unknown error'
     );
-    context.locals.errorLocale = getLocaleFromUrl(url);
+    // Keep the first recorded language: the rewrite to /500 re-enters this middleware.
+    context.locals.errorLocale ??= getLocaleFromUrl(url);
     return renderErrorPageSafely(context.locals, () => context.rewrite('/500'), url, SITE_ENV);
   }
 });

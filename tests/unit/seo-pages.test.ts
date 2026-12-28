@@ -156,5 +156,8 @@ describe('mailto apply targets', () => {
     expect(getApplyTarget('mailto:jobs%E0%A4%A@lumen.example')).toBeNull();
     expect(getApplyTarget('mailto:a@lumen.example,b@lumen.example')).toBeNull();
     expect(getApplyTarget('mailto:a@b@lumen.example')).toBeNull();
+    for (const bad of ['a..b', '.ab', 'ab.', 'a%00b', 'a%7Fb', 'a%0Ab']) {
+      expect(getApplyTarget(`mailto:${bad}@lumen.example`)).toBeNull();
+    }
   });
 });

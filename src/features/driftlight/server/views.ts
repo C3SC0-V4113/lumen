@@ -26,8 +26,8 @@ export async function loadDriftlight(db: Db, lang: Locale) {
   const features = grid
     ? {
         // Our own default heading is UI text, not published content: it carries no content `lang`.
-        heading: grid.heading ?? t(lang, 'driftlight.features.default'),
-        headingIsContent: Boolean(grid.heading),
+        heading: grid.heading?.trim() || t(lang, 'driftlight.features.default'),
+        headingIsContent: Boolean(grid.heading?.trim()),
         items: grid.items,
         fallback: home?.fallback ?? false,
       }

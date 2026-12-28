@@ -18,7 +18,7 @@ if (!view && !englishOnly) Astro.response.status = 404;
 {view ? (
   <DriftlightPage lang="es" view={view} />
 ) : englishOnly ? (
-  <LocaleUnavailable lang="es" englishPath="/driftlight" />
+  <LocaleUnavailable lang="es" englishPath="/driftlight" fragment="wishlist" />
 ) : (
   <ErrorPage lang="es" title={t('es', 'error.404.title')} description={t('es', 'error.404.body')} />
 )}

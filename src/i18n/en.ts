@@ -182,7 +182,8 @@ const en = {
   'error.500.title': 'Something went wrong',
   'error.500.body': 'Please try again in a moment.',
   'locale.unavailable.title': 'Not available in this language yet',
-  'locale.unavailable.body': 'This page has no translation yet. You can read it in English.',
+  'locale.unavailable.body':
+    'This page has no up-to-date translation yet. You can read it in English.',
   'locale.unavailable.cta': 'Read the English version',
   'error.home': 'Return home',
 };

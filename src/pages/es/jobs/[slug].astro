@@ -6,18 +6,21 @@ import { getDb } from '../../../db';
 import JobDetail from '../../../features/jobs/components/job-detail.astro';
 import JobNotFound from '../../../features/jobs/components/job-not-found.astro';
 import { loadJob } from '../../../features/jobs/server/views';
+import { parseJobSlug } from '../../../features/jobs/shared/apply';
 
 const db = getDb(env.DB);
-const view = await loadJob(db, 'es', Astro.params.slug);
+// A malformed parameter is rejected before any lookup.
+const slug = parseJobSlug(Astro.params.slug);
+const view = slug ? await loadJob(db, 'es', slug) : null;
 // Public in English but hidden in Spanish: a detail page keeps the 404 and explains why.
-const englishOnly = !view && (await loadJob(db, 'en', Astro.params.slug)) !== null;
+const englishOnly = !view && slug !== null && (await loadJob(db, 'en', slug)) !== null;
 if (!view) Astro.response.status = 404;
 ---
 
 {view ? (
   <JobDetail lang="es" view={view} />
 ) : englishOnly ? (
-  <LocaleUnavailable lang="es" englishPath={`/jobs/${Astro.params.slug}`} />
+  <LocaleUnavailable lang="es" englishPath={`/jobs/${slug}`} />
 ) : (
   <JobNotFound lang="es" />
 )}

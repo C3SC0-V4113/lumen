@@ -86,6 +86,8 @@ export async function readLocalized<T>(
   ]);
   const english = locale === 'en' ? selected : englishSnapshot;
   if (locale === 'en') return selected ? { ...selected, fallback: false, stale: false } : null;
+  // The English (source) snapshot decides what is public: a translation alone is never served.
+  if (!english) return null;
   const { outdated, stale } = translationStaleness(selected, english, settings.flagStale);
   if (!selected)
     return settings.stalePolicy === 'hide' || !english
@@ -124,6 +126,8 @@ export async function readLocalizedMany<T>(
   for (const id of ids) {
     const translated = requested.get(id);
     const source = english.get(id);
+    // A translation without an English snapshot is not public.
+    if (locale === 'es' && !source) continue;
     const { outdated, stale } = translationStaleness(
       locale === 'es' ? (translated ?? null) : null,
       source ?? null,

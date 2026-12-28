@@ -11,12 +11,18 @@ interface Props {
   actionLabel?: string;
   actionHref?: string;
   actionHreflang?: Locale;
+  /** An in-page target for a link that points here, such as `#wishlist`. */
+  targetId?: string;
 }
-const { lang, title, description, actionLabel, actionHref, actionHreflang } = Astro.props;
+const { lang, title, description, actionLabel, actionHref, actionHreflang, targetId } = Astro.props;
 ---
 
 <Site lang={lang} title={title} description={description} noindex>
-  <section class="px-5 pt-12 pb-20 md:px-8 md:pt-20" aria-labelledby="error-title">
+  <section
+    id={targetId}
+    class="scroll-mt-4 px-5 pt-12 pb-20 md:px-8 md:pt-20"
+    aria-labelledby="error-title"
+  >
     <div class="mx-auto flex max-w-7xl flex-col items-start gap-8">
       <PageHeading id="error-title" title={title} intro={description} />
       <a
