@@ -265,6 +265,8 @@ test('uses an invitation and a reset link without JavaScript', async ({ page, br
   await submitSignIn(guest, email, nextPassword);
   await expect(guest).toHaveURL('/cms');
   await guest.getByRole('button', { name: 'Sign out' }).click();
+  // Leaving before the answer can cancel the request, and the next page would find a session.
+  await expect(guest).toHaveURL('/cms/login');
 
   await guest.goto(reset.href);
   const save = guest.getByRole('button', { name: 'Guardar contraseña' });
