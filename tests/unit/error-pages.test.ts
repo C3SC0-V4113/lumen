@@ -17,6 +17,13 @@ describe('error pages', () => {
     }
   });
 
+  it('keep the language of the failed request even if a rewrite drops the URL', () => {
+    expect(read('src/middleware.ts')).toContain(
+      'context.locals.errorLocale = getLocaleFromUrl(url)'
+    );
+    expect(read('src/pages/500.astro')).toContain('Astro.locals.errorLocale');
+  });
+
   it('set their status in the page, not in a child component', () => {
     expect(read('src/pages/500.astro')).toContain('Astro.response.status = 500');
     expect(read('src/pages/404.astro')).toContain('Astro.response.status = 404');

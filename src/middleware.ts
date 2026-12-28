@@ -1,6 +1,7 @@
 import { SITE_ENV } from 'astro:env/server';
 import { defineMiddleware } from 'astro:middleware';
 
+import { getLocaleFromUrl } from './i18n';
 import {
   getHttpsRedirectLocation,
   hardenResponse,
@@ -28,6 +29,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
       '[middleware] Request failed:',
       error instanceof Error ? error.name : 'Unknown error'
     );
+    context.locals.errorLocale = getLocaleFromUrl(url);
     return renderErrorPageSafely(context.locals, () => context.rewrite('/500'), url, SITE_ENV);
   }
 });

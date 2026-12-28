@@ -80,7 +80,9 @@ test.describe('Jobs', () => {
   test('shows the deadline and how to apply on an open role', async ({ page }) => {
     await page.goto('/jobs/technical-sound-designer');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Technical sound designer');
-    await expect(page.getByText('Closes November 30, 2026')).toBeVisible();
+    // The seeded deadline (30 Nov 2026) has passed, so the line is left out while the role stays open.
+    await expect(page.getByText(/Closes /)).toHaveCount(0);
+    await expect(page.getByText('Open', { exact: true })).toBeVisible();
     const apply = page.getByRole('link', { name: /Apply for this role/ });
     await expect(apply).toHaveAttribute(
       'href',
@@ -88,7 +90,7 @@ test.describe('Jobs', () => {
     );
     await expect(apply).toHaveAttribute('rel', 'noopener noreferrer');
     await page.goto('/es/jobs/technical-sound-designer');
-    await expect(page.getByText('Cierra el 30 de noviembre de 2026')).toBeVisible();
+    await expect(page.getByText(/Cierra el /)).toHaveCount(0);
   });
 
   test('explains closed and filled roles instead of offering to apply', async ({ page }) => {
@@ -113,6 +115,26 @@ test.describe('Jobs', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('No encontramos esa vacante');
     await page.getByRole('link', { name: 'Ver todas las vacantes' }).click();
     await expect(page).toHaveURL('/es/jobs');
+  });
+});
+
+test.describe('alignment', () => {
+  test('job detail, Driftlight wishlist and errors share the left edge of the header', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const [path, selector] of [
+      ['/jobs/technical-sound-designer', 'h1'],
+      ['/driftlight', '#wishlist > div > div'],
+      ['/nowhere', 'h1'],
+    ] as const) {
+      await page.goto(path);
+      const edges = await page.evaluate((target) => {
+        const left = (query: string) => document.querySelector(query)?.getBoundingClientRect().left;
+        return { logo: left('header a'), content: left(target) };
+      }, selector);
+      expect(edges.content, path).toBeCloseTo(edges.logo ?? -1, 0);
+    }
   });
 });
 
@@ -187,6 +209,8 @@ test.describe('errors', () => {
     await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
     await expect(page.locator('link[rel="alternate"]')).toHaveCount(0);
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+    await expect(page.getByRole('link', { name: 'Return home' })).toHaveClass(/bg-primary/);
     await page.getByRole('link', { name: 'Return home' }).click();
     await expect(page).toHaveURL('/');
     const spanish = await page.goto('/es/nowhere/deep');
