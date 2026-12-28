@@ -1,0 +1,157 @@
+---
+import { SearchX } from 'lucide-react';
+
+import TeamCard from './team-card.astro';
+import TeamFilters from './team-filters.astro';
+import { buttonVariants } from '../../../components/ui/button';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '../../../components/ui/empty';
+import { getLocalizedPath, t, tf, type Locale } from '../../../i18n';
+import Site from '../../../layouts/site.astro';
+import { contentLang, getCountText } from '../shared/presentation';
+
+import type { TeamIndexView } from '../server/views';
+
+interface Props {
+  lang: Locale;
+  view: TeamIndexView;
+}
+const { lang, view } = Astro.props;
+const base = getLocalizedPath('/team', lang);
+const values = [
+  ['team.values.one.title', 'team.values.one.body'],
+  ['team.values.two.title', 'team.values.two.body'],
+  ['team.values.three.title', 'team.values.three.body'],
+] as const;
+---
+
+<Site lang={lang} title={t(lang, 'team.meta.title')} description={t(lang, 'team.meta.description')}>
+  <section class="px-5 pt-12 pb-10 md:px-8 md:pt-20" aria-labelledby="team-title">
+    <div class="mx-auto flex max-w-7xl flex-col gap-6">
+      {view.notices.fallback && (
+        <p role="status" class="max-w-prose text-sm text-muted-foreground">
+          {t(lang, 'home.fallbackNotice')}
+        </p>
+      )}
+      {view.notices.stale && (
+        <p role="status" class="max-w-prose text-sm text-muted-foreground">
+          {t(lang, 'home.staleNotice')}
+        </p>
+      )}
+      <p class="font-mono text-sm tracking-widest text-primary">
+        {tf(lang, 'team.eyebrow', { count: view.total })}
+      </p>
+      <h1 id="team-title" class="max-w-4xl font-heading text-5xl leading-none md:text-7xl">
+        {t(lang, 'team.title')}
+      </h1>
+      <p class="max-w-prose text-lg leading-relaxed text-muted-foreground">
+        {t(lang, 'team.intro')}
+      </p>
+    </div>
+  </section>
+
+  <TeamFilters
+    lang={lang}
+    params={view.params}
+    counts={view.counts}
+    matchingTotal={view.matchingTotal}
+  />
+
+  <section
+    id="team-results"
+    class="scroll-mt-4 px-5 py-10 md:px-8"
+    aria-labelledby="team-results-title"
+  >
+    <div class="mx-auto flex max-w-7xl flex-col gap-6">
+      <h2 id="team-results-title" class="sr-only">
+        {t(lang, 'team.results.label')}
+      </h2>
+      <p role="status" class="font-medium text-muted-foreground">
+        {getCountText(lang, {
+          shown: view.shown.length,
+          total: view.total,
+          filtered: view.filtered,
+        })}
+      </p>
+      {view.shown.length > 0 ? (
+        <ul role="list" class="grid grid-cols-2 gap-5 md:grid-cols-3 lg:grid-cols-4">
+          {view.shown.map((member) => (
+            <li class="min-w-0">
+              <TeamCard lang={lang} member={member} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <SearchX aria-hidden="true" />
+            </EmptyMedia>
+            <EmptyTitle>{t(lang, 'team.empty.title')}</EmptyTitle>
+            <EmptyDescription>{t(lang, 'team.empty.body')}</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <a class={buttonVariants({ variant: 'outline', size: 'touch' })} href={base}>
+              {t(lang, 'team.clear')}
+            </a>
+          </EmptyContent>
+        </Empty>
+      )}
+    </div>
+  </section>
+
+  <section class="border-y border-border bg-card px-5 py-16 md:px-8" aria-labelledby="values-title">
+    <div class="mx-auto flex max-w-7xl flex-col gap-8">
+      <h2 id="values-title" class="font-heading text-4xl md:text-5xl">
+        {t(lang, 'team.values.title')}
+      </h2>
+      <ol role="list" class="grid gap-8 md:grid-cols-3">
+        {values.map(([title, body], index) => (
+          <li class="flex flex-col gap-2">
+            <span class="font-mono text-sm text-primary">{String(index + 1).padStart(2, '0')}</span>
+            <h3 class="text-xl font-semibold">{t(lang, title)}</h3>
+            <p class="leading-relaxed text-muted-foreground">{t(lang, body)}</p>
+          </li>
+        ))}
+      </ol>
+    </div>
+  </section>
+
+  {view.openRoleCount > 0 && (
+    <section class="px-5 py-16 md:px-8" aria-labelledby="jobs-title">
+      <div class="mx-auto flex max-w-7xl flex-col items-start gap-6 md:flex-row md:items-center md:justify-between">
+        <div class="flex max-w-2xl flex-col gap-2">
+          <h2 id="jobs-title" class="font-heading text-4xl">
+            {t(lang, 'team.jobs.title')}
+          </h2>
+          <p class="text-lg text-muted-foreground">
+            {view.openRole ? (
+              <>
+                {t(lang, 'team.jobs.one')}{' '}
+                <span lang={contentLang(lang, view.openRole.fallback)}>{view.openRole.title}</span>,{' '}
+                <span lang={contentLang(lang, view.openRole.fallback)}>
+                  {view.openRole.locationLabel}
+                </span>
+                .
+              </>
+            ) : (
+              tf(lang, 'team.jobs.many', { count: view.openRoleCount })
+            )}
+          </p>
+        </div>
+        <a
+          class={buttonVariants({ variant: 'lamp', size: 'touch' })}
+          href={getLocalizedPath('/jobs', lang)}
+        >
+          {view.openRole ? t(lang, 'team.jobs.cta') : t(lang, 'home.seeOpenRoles')}
+        </a>
+      </div>
+    </section>
+  )}
+</Site>
