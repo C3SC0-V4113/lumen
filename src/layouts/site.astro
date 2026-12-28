@@ -66,21 +66,20 @@ const spanish = new URL(getLocalizedPath(Astro.url.pathname, 'es'), SITE_URL).to
       {t(lang, 'common.skipToContent')}
     </a>
     <header
-      class:list={[
-        'z-30 mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-5 py-4 md:px-8',
-        overlayHeader && 'absolute inset-x-0 top-0',
-      ]}
+      class:list={['z-30 w-full px-5 py-4 md:px-8', overlayHeader && 'absolute inset-x-0 top-0']}
     >
-      <Logo href={getLocalizedPath('/', lang)} label="Lumen" />
-      <div class="flex items-center gap-2 md:gap-6">
-        <SiteNav client:load lang={lang} pathname={Astro.url.pathname} />
-        <Prefs client:load lang={lang} surface="site" />
-        <a
-          href={getLocalizedPath('/driftlight', lang) + '#wishlist'}
-          class:list={[buttonVariants({ variant: 'lamp', size: 'touch' }), 'max-md:hidden']}
-        >
-          {t(lang, 'home.wishlist')}
-        </a>
+      <div class="mx-auto flex max-w-7xl items-center justify-between gap-4">
+        <Logo href={getLocalizedPath('/', lang)} label="Lumen" />
+        <div class="flex items-center gap-2 md:gap-6">
+          <SiteNav client:load lang={lang} pathname={Astro.url.pathname} />
+          <Prefs client:load lang={lang} surface="site" />
+          <a
+            href={getLocalizedPath('/driftlight', lang) + '#wishlist'}
+            class:list={[buttonVariants({ variant: 'lamp', size: 'touch' }), 'max-md:hidden']}
+          >
+            {t(lang, 'home.wishlist')}
+          </a>
+        </div>
       </div>
     </header>
     <main id="main-content" tabindex="-1">
