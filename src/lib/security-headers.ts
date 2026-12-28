@@ -64,15 +64,34 @@ export function hardenResponse(response: Response, url: URL, siteEnv: string) {
   });
 }
 
+const lastResortText = {
+  en: 'Internal Server Error',
+  es: 'Error interno del servidor',
+} as const;
+
+/** The terminal response when the error page itself cannot render: the visitor's language, never indexed. */
+function lastResortResponse(locals: { errorLocale?: 'en' | 'es' }, url: URL, siteEnv: string) {
+  const locale = locals.errorLocale ?? (/^\/es(\/|$)/u.test(url.pathname) ? 'es' : 'en');
+  const response = hardenResponse(
+    new Response(lastResortText[locale], {
+      status: 500,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Content-Language': locale },
+    }),
+    url,
+    siteEnv
+  );
+  // An error is never indexable, in production as well.
+  response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  return response;
+}
+
 export async function renderErrorPageSafely(
-  locals: { errorPageFailed?: boolean },
+  locals: { errorPageFailed?: boolean; errorLocale?: 'en' | 'es' },
   renderErrorPage: () => Promise<Response>,
   url: URL,
   siteEnv: string
 ) {
-  if (locals.errorPageFailed) {
-    return hardenResponse(new Response('Internal Server Error', { status: 500 }), url, siteEnv);
-  }
+  if (locals.errorPageFailed) return lastResortResponse(locals, url, siteEnv);
 
   locals.errorPageFailed = true;
   try {
@@ -87,7 +106,7 @@ export async function renderErrorPageSafely(
       siteEnv
     );
   } catch {
-    return hardenResponse(new Response('Internal Server Error', { status: 500 }), url, siteEnv);
+    return lastResortResponse(locals, url, siteEnv);
   }
 }
 

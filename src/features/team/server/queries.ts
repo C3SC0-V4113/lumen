@@ -1,5 +1,6 @@
 import { readLocalized, readLocalizedMany, type Locale } from '../../content/server/snapshots';
 import { memberSchema, teamListSchema } from '../../content/shared/schemas';
+import { parseMemberSlug } from '../shared/params';
 
 import type { Db } from '../../../db';
 
@@ -19,6 +20,7 @@ export async function listPublishedTeam(db: Db, locale: Locale) {
   ]);
   const rank = new Map((localized?.data.members ?? []).map((entry, index) => [entry.slug, index]));
   const ordered = source.data.members
+    .filter((entry) => parseMemberSlug(entry.slug) !== null)
     .map((entry, index) => ({ slug: entry.slug, index }))
     .sort(
       (left, right) =>
@@ -27,7 +29,8 @@ export async function listPublishedTeam(db: Db, locale: Locale) {
     );
   return ordered.flatMap(({ slug }) => {
     const result = members.get(slug);
-    return result ? [{ ...result.data, fallback: result.fallback, stale: result.stale }] : [];
+    // The roster key is the identity of a person; a payload `slug` never changes a URL.
+    return result ? [{ ...result.data, slug, fallback: result.fallback, stale: result.stale }] : [];
   });
 }
 
@@ -48,6 +51,7 @@ export async function getPublishedMember(db: Db, slug: string, locale: Locale) {
  * stale policy. Reads two snapshots, with no credits or neighbours, for hreflang.
  */
 export async function isMemberPublic(db: Db, slug: string, locale: Locale) {
+  if (parseMemberSlug(slug) === null) return false;
   const source = await readLocalized(db, 'team_list', 'team', 'en', teamListSchema);
   if (!source?.data.members.some((entry) => entry.slug === slug)) return false;
   return (await readLocalized(db, 'team_member', slug, locale, memberSchema)) !== null;

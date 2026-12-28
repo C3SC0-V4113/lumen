@@ -1,5 +1,6 @@
 import { readLocalizedMany, type Locale } from '../../content/server/snapshots';
 import { jobSchema } from '../../content/shared/schemas';
+import { parseJobSlug } from '../shared/apply';
 
 import type { Db } from '../../../db';
 
@@ -9,7 +10,10 @@ import type { Db } from '../../../db';
  */
 export async function listSourceOpenJobs(db: Db) {
   const jobs = await readLocalizedMany(db, 'job', 'en', jobSchema);
-  return [...jobs.values()].filter((job) => job.data.status === 'open').map((job) => job.data);
+  // The snapshot key is the identity; a payload `slug` is text and never decides a URL.
+  return [...jobs.entries()]
+    .filter(([id, job]) => parseJobSlug(id) !== null && job.data.status === 'open')
+    .map(([id, job]) => ({ ...job.data, slug: id }));
 }
 
 /**
@@ -26,9 +30,11 @@ export async function listPublishedJobs(db: Db, locale: Locale, options: { statu
   const statusOf = (id: string, status: string) => (source ? source.get(id)?.data.status : status);
   return [...jobs.entries()]
     .flatMap(([id, job]) => {
+      // A key that is not a valid slug can never be a public URL: skipped, not fatal.
+      if (parseJobSlug(id) === null) return [];
       const status = statusOf(id, job.data.status);
       return status && (!options.status || status === options.status)
-        ? [{ ...job.data, status, fallback: job.fallback, stale: job.stale }]
+        ? [{ ...job.data, slug: id, status, fallback: job.fallback, stale: job.stale }]
         : [];
     })
     .sort((left, right) => {

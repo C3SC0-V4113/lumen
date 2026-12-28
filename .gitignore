@@ -23,6 +23,7 @@ pnpm-debug.log*
 .atl/
 .react-scan/
 playwright-report/
+playwright-report-isolated/
 test-results/
 blob-report/
 .wrangler/

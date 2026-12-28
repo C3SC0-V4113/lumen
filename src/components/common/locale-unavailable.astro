@@ -1,0 +1,23 @@
+---
+import ErrorPage from './error-page.astro';
+import { getLocalizedPath, t, type Locale } from '../../i18n';
+
+interface Props {
+  lang: Locale;
+  /** English (unprefixed) path of the same page, which is public. */
+  englishPath: string;
+  /** A fragment kept on the English link and, as an id, on this page (without `#`). */
+  fragment?: string;
+}
+const { lang, englishPath, fragment } = Astro.props;
+---
+
+<ErrorPage
+  lang={lang}
+  title={t(lang, 'locale.unavailable.title')}
+  description={t(lang, 'locale.unavailable.body')}
+  actionLabel={t(lang, 'locale.unavailable.cta')}
+  actionHref={getLocalizedPath(englishPath, 'en') + (fragment ? `#${fragment}` : '')}
+  targetId={fragment}
+  actionHreflang="en"
+/>

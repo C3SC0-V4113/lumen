@@ -235,7 +235,7 @@ test.describe('team member page', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
       'No encontramos a esa persona'
     );
-    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
     await page.getByRole('link', { name: 'Ver a todo el equipo' }).click();
     await expect(page).toHaveURL('/es/team');
   });

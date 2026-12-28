@@ -86,6 +86,8 @@ export async function readLocalized<T>(
   ]);
   const english = locale === 'en' ? selected : englishSnapshot;
   if (locale === 'en') return selected ? { ...selected, fallback: false, stale: false } : null;
+  // The English (source) snapshot decides what is public: a translation alone is never served.
+  if (!english) return null;
   const { outdated, stale } = translationStaleness(selected, english, settings.flagStale);
   if (!selected)
     return settings.stalePolicy === 'hide' || !english
@@ -95,6 +97,17 @@ export async function readLocalized<T>(
   if (outdated && settings.stalePolicy === 'source' && english)
     return { ...english, fallback: true, stale };
   return { ...selected, fallback: false, stale };
+}
+
+function isValidJson(
+  data: string,
+  schema: { safeParse(value: unknown): { success: boolean } }
+): boolean {
+  try {
+    return schema.safeParse(JSON.parse(data)).success;
+  } catch {
+    return false;
+  }
 }
 
 export async function readLocalizedMany<T>(
@@ -124,6 +137,8 @@ export async function readLocalizedMany<T>(
   for (const id of ids) {
     const translated = requested.get(id);
     const source = english.get(id);
+    // A translation without a schema-valid English snapshot is not public (as in `readLocalized`).
+    if (locale === 'es' && !(source && isValidJson(source.data, schema))) continue;
     const { outdated, stale } = translationStaleness(
       locale === 'es' ? (translated ?? null) : null,
       source ?? null,

@@ -4,6 +4,7 @@ import { cn } from 'cn';
 import { ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
 
 import { TeamAvatar } from './team-avatar';
+import ContentNotices from '../../../components/common/content-notices.astro';
 import RichText from '../../../components/common/rich-text.astro';
 import { Badge } from '../../../components/ui/badge';
 import {
@@ -87,16 +88,7 @@ const eyebrow = [t(lang, disciplineKeys[member.discipline]), member.city]
               </BreadcrumbItem>
             </BreadcrumbList>
           </Breadcrumb>
-          {notices.fallback && (
-            <p role="status" class="max-w-prose text-sm text-muted-foreground">
-              {t(lang, 'home.fallbackNotice')}
-            </p>
-          )}
-          {notices.stale && (
-            <p role="status" class="max-w-prose text-sm text-muted-foreground">
-              {t(lang, 'home.staleNotice')}
-            </p>
-          )}
+          <ContentNotices lang={lang} fallback={notices.fallback} stale={notices.stale} />
         </div>
 
         <header class="flex flex-col gap-3">
