@@ -68,16 +68,17 @@ async function visit(path: string, method: string, returning: boolean) {
   const url = new URL(path, origin);
   const cookie = [...cookies].map(([name, value]) => `${name}=${value}`).join('; ');
   const next = vi.fn(async () => new Response('private'));
+  const locals: Partial<App.Locals> = {};
   const context = {
     url,
     request: new Request(url, { method, headers: { cookie, origin: url.origin } }),
     routePattern: path.startsWith('/_actions/') ? '/_actions/[...path]' : path,
     params: { path: path.replace('/_actions/', '') },
-    locals: {},
+    locals,
     cookies: {
       get: (name: string) => (cookies.has(name) ? { value: cookies.get(name) } : undefined),
     },
-    rewrite: async () => new Response('error page', { status: 500 }),
+    rewrite: async (to: string) => new Response(`${to} in ${locals.errorLocale}`),
   };
   const response = (await onRequest(context as unknown as APIContext, next)) as Response;
   return { next, status: response.status, body: await response.text() };
@@ -97,6 +98,17 @@ it.each(requests)('never runs %s when the session cannot be read', async (path, 
     expect(next).not.toHaveBeenCalled();
     expect(body).not.toContain('private');
     expect(status).toBe(returning ? 500 : 404);
+  }
+});
+
+it('answers with the error page in the language of the address', async () => {
+  for (const [path, page] of [
+    ['/cms', '/500 in en'],
+    ['/es/cms', '/500 in es'],
+  ]) {
+    const { next, status, body } = await visit(path, 'GET', true);
+    expect(next).not.toHaveBeenCalled();
+    expect({ status, body }).toEqual({ status: 500, body: page });
   }
 });
 

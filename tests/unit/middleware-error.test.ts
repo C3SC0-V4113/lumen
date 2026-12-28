@@ -1,86 +1,89 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('astro:env/server', () => ({ SITE_ENV: 'production' }));
-vi.mock('astro:middleware', () => ({ defineMiddleware: <T>(handler: T) => handler }));
+import type { APIContext } from 'astro';
 
-const { onRequest } = (await import('../../src/middleware')) as unknown as {
-  onRequest: (
-    context: {
-      url: URL;
-      locals: { errorLocale?: string; errorPageFailed?: boolean };
-      rewrite: (path: string) => Promise<Response>;
-    },
-    next: () => Promise<Response>
-  ) => Promise<Response>;
-};
+vi.mock('astro:env/server', () => ({
+  SITE_ENV: 'production',
+  SITE_URL: 'https://lumen.example',
+}));
+
+const { onRequest } = await import('@/middleware');
+
+type Locals = { errorLocale?: string; errorPageFailed?: boolean };
+
+/** A public page that fails. The guard lets it through, so the error is always the page's own. */
+async function visit(
+  address: string,
+  message: string,
+  rewrite: (path: string) => Promise<Response>,
+  locals: Locals = {}
+) {
+  const url = new URL(address);
+  const next = vi.fn(async (): Promise<Response> => {
+    throw new Error(message);
+  });
+  const context = {
+    url,
+    request: new Request(url),
+    routePattern: url.pathname,
+    params: {},
+    locals,
+    cookies: { get: () => undefined },
+    rewrite,
+  };
+  const response = (await onRequest(context as unknown as APIContext, next)) as Response;
+  expect(next).toHaveBeenCalledTimes(1);
+  return response;
+}
 
 describe('middleware failure path', () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+
   it('records the language of a failed Spanish request before it rewrites to /500', async () => {
-    const locals: { errorLocale?: string; errorPageFailed?: boolean } = {};
+    const locals: Locals = {};
     const seen: Array<string | undefined> = [];
     const rewrite = vi.fn(async (path: string) => {
       seen.push(locals.errorLocale);
       return new Response(`rendered ${path}`, { status: 200 });
     });
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const response = await onRequest(
-      { url: new URL('https://lumen.example/es/driftlight'), locals, rewrite },
-      async () => {
-        throw new Error('database unavailable');
-      }
+    const response = await visit(
+      'https://lumen.example/es/driftlight',
+      'database unavailable',
+      rewrite,
+      locals
     );
-    logged.mockRestore();
     expect(rewrite).toHaveBeenCalledWith('/500');
     expect(seen).toEqual(['es']);
     expect(response.status).toBe(500);
     expect(await response.text()).toBe('rendered /500');
   });
 
-  it('keeps the English language and answers in Spanish when even the rewrite fails', async () => {
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const response = await onRequest(
-      {
-        url: new URL('https://lumen.example/es/jobs'),
-        locals: {},
-        rewrite: async () => {
-          throw new Error('layout failed');
-        },
-      },
-      async () => {
-        throw new Error('first failure');
-      }
-    );
-    logged.mockRestore();
+  it('answers in Spanish when even the rewrite fails', async () => {
+    const response = await visit('https://lumen.example/es/jobs', 'first failure', async () => {
+      throw new Error('layout failed');
+    });
     expect(response.status).toBe(500);
     expect(await response.text()).toBe('Error interno del servidor');
     expect(response.headers.get('x-robots-tag')).toBe('noindex, nofollow');
   });
 
   it('keeps the first language when the rewrite re-enters the middleware and fails again', async () => {
-    const locals: { errorLocale?: string; errorPageFailed?: boolean } = {};
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const reenter = async (): Promise<Response> =>
-      onRequest(
-        {
-          url: new URL('https://lumen.example/500'),
-          locals,
-          rewrite: async () => new Response('unreachable'),
-        },
-        async () => {
-          throw new Error('the error page failed too');
-        }
+    const locals: Locals = {};
+    const reenter = () =>
+      visit(
+        'https://lumen.example/500',
+        'the error page failed too',
+        async () => new Response('unreachable'),
+        locals
       );
-    const response = await onRequest(
-      {
-        url: new URL('https://lumen.example/es/driftlight'),
-        locals,
-        rewrite: reenter,
-      },
-      async () => {
-        throw new Error('first failure');
-      }
+    const response = await visit(
+      'https://lumen.example/es/driftlight',
+      'first failure',
+      reenter,
+      locals
     );
-    logged.mockRestore();
     expect(locals.errorLocale).toBe('es');
     expect(response.status).toBe(500);
     expect(await response.text()).toBe('Error interno del servidor');

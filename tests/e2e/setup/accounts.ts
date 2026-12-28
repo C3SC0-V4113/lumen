@@ -7,10 +7,13 @@ import { hashPassword } from '../../../src/features/auth/server/password';
 
 /**
  * Creates the E2E accounts in the local database. The password is random for each run and comes
- * from `playwright.config.ts`; nothing here can reach a remote database.
+ * from the Playwright configuration; nothing here can reach a remote database. `LUMEN_E2E_STATE`
+ * names the state directory of the isolated suite.
  */
 const password = process.env.E2E_PASSWORD;
-if (!password) throw new Error('E2E_PASSWORD is set by playwright.config.ts');
+if (!password) throw new Error('E2E_PASSWORD is set by the Playwright configuration');
+
+const state = process.env.LUMEN_E2E_STATE;
 
 const hash = await hashPassword(password);
 const now = Date.now();
@@ -65,7 +68,10 @@ try {
   writeFileSync(file, statements.join('\n'), { mode: 0o600 });
   execFileSync(
     'pnpm',
-    ['exec', 'wrangler', 'd1', 'execute', 'lumen-local', '--local', '--file', file],
+    [
+      ...['exec', 'wrangler', 'd1', 'execute', 'lumen-local', '--local', '--file', file],
+      ...(state ? ['--persist-to', state] : []),
+    ],
     { stdio: ['ignore', 'ignore', 'inherit'] }
   );
 } finally {
