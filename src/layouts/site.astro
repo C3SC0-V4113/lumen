@@ -15,8 +15,19 @@ interface Props {
   title: string;
   description: string;
   overlayHeader?: boolean;
+  /** Set false on error responses: a missing page has no canonical address. */
+  canonical?: boolean;
+  /** Language variants that resolve to a public page. Defaults to both. */
+  alternates?: readonly Locale[];
 }
-const { lang, title, description, overlayHeader = false } = Astro.props;
+const {
+  lang,
+  title,
+  description,
+  overlayHeader = false,
+  canonical: hasCanonical = true,
+  alternates = ['en', 'es'],
+} = Astro.props;
 const canonical = new URL(Astro.url.pathname, SITE_URL).toString();
 const english = new URL(getLocalizedPath(Astro.url.pathname, 'en'), SITE_URL).toString();
 const spanish = new URL(getLocalizedPath(Astro.url.pathname, 'es'), SITE_URL).toString();
@@ -28,10 +39,10 @@ const spanish = new URL(getLocalizedPath(Astro.url.pathname, 'es'), SITE_URL).to
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={canonical} />
-    <link rel="alternate" hreflang="en" href={english} />
-    <link rel="alternate" hreflang="es" href={spanish} />
-    <link rel="alternate" hreflang="x-default" href={english} />
+    {hasCanonical && <link rel="canonical" href={canonical} />}
+    {alternates.includes('en') && <link rel="alternate" hreflang="en" href={english} />}
+    {alternates.includes('es') && <link rel="alternate" hreflang="es" href={spanish} />}
+    {alternates.includes('en') && <link rel="alternate" hreflang="x-default" href={english} />}
     <script is:inline>
       (() => {
         const surface = document.documentElement.dataset.surface;

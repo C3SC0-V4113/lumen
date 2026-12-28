@@ -22,7 +22,9 @@ const { lang } = Astro.props;
 <Site
   lang={lang}
   title={t(lang, 'person.notFound.title')}
-  description={t(lang, 'team.meta.description')}
+  description={t(lang, 'person.notFound.body')}
+  canonical={false}
+  alternates={[]}
 >
   <meta slot="head" name="robots" content="noindex" />
   <div class="mx-auto max-w-7xl px-5 py-16 md:px-8">
