@@ -68,6 +68,7 @@ const es: Record<keyof typeof en, string> = {
   'team.jobs.title': 'Hay sitio en el barco',
   'team.jobs.one': 'Una vacante abierta:',
   'team.jobs.many': 'Tenemos {count} vacantes abiertas.',
+  'team.jobs.oneGeneric': 'Tenemos una vacante abierta.',
   'team.jobs.cta': 'Ver la vacante',
   'discipline.art': 'Arte',
   'discipline.code': 'Código',

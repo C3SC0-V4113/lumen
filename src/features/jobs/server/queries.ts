@@ -3,9 +3,19 @@ import { jobSchema } from '../../content/shared/schemas';
 
 import type { Db } from '../../../db';
 
-/**
- * Published jobs for a locale. Status always comes from the English snapshot, so a stale or
+/*
+ * Status always comes from the English snapshot, so a stale or
  * missing translation can neither keep a closed role open nor hide an open one.
+ */
+export async function listSourceOpenJobs(db: Db) {
+  const jobs = await readLocalizedMany(db, 'job', 'en', jobSchema);
+  return [...jobs.values()].filter((job) => job.data.status === 'open').map((job) => job.data);
+}
+
+/**
+ * Published jobs readable in a locale (the stale policy applies to the text). Which of them are
+ * open follows `listSourceOpenJobs`; use that one for availability and counts, so `hide` can never
+ * hide an open role from a page that only needs to know one exists.
  */
 export async function listPublishedJobs(db: Db, locale: Locale, options: { status?: string } = {}) {
   const [jobs, source] = await Promise.all([

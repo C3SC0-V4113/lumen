@@ -141,6 +141,8 @@ const values = [
                 </span>
                 .
               </>
+            ) : view.openRoleCount === 1 ? (
+              t(lang, 'team.jobs.oneGeneric')
             ) : (
               tf(lang, 'team.jobs.many', { count: view.openRoleCount })
             )}

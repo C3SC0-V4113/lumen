@@ -66,6 +66,7 @@ const en = {
   'team.jobs.title': 'There is room on the boat',
   'team.jobs.one': 'One open role:',
   'team.jobs.many': 'We have {count} open roles.',
+  'team.jobs.oneGeneric': 'We have an open role.',
   'team.jobs.cta': 'See the open role',
   'discipline.art': 'Art',
   'discipline.code': 'Code',
