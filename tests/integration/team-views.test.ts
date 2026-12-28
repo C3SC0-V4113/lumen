@@ -1,10 +1,17 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { publishedSnapshot, settings, teamMember } from '../../src/db/schema';
 import { seed } from '../../src/db/seed';
+import { listPublishedJobs } from '../../src/features/jobs/server/queries';
+import { listPublishedTeam } from '../../src/features/team/server/queries';
 import { loadPerson, loadTeamIndex } from '../../src/features/team/server/views';
 import { createTestDb } from '../helpers/db';
+
+import type { Db } from '../../src/db';
+
+type Entry = { slug: string } & Record<string, unknown>;
+type Snapshot = Record<string, unknown> & { members: Entry[] };
 
 describe('team views from published snapshots', () => {
   let close: (() => void) | undefined;
@@ -20,6 +27,38 @@ describe('team views from published snapshots', () => {
     return db;
   }
   const search = (query: string) => new URLSearchParams(query);
+
+  async function editSnapshot(
+    db: Db,
+    type: 'team_list' | 'job' | 'game' | 'team_member',
+    id: string,
+    locale: 'en' | 'es',
+    change: (data: Snapshot) => Snapshot,
+    version?: number
+  ) {
+    const where = and(
+      eq(publishedSnapshot.entityType, type),
+      eq(publishedSnapshot.entityId, id),
+      eq(publishedSnapshot.locale, locale)
+    );
+    const row = await db.select().from(publishedSnapshot).where(where).get();
+    if (!row) throw new Error(`missing snapshot ${type}/${id}/${locale}`);
+    await db
+      .update(publishedSnapshot)
+      .set({ data: JSON.stringify(change(JSON.parse(row.data))), version: version ?? row.version })
+      .where(where);
+  }
+  const removeFromRoster = (db: Db, slug: string, locale: 'en' | 'es') =>
+    editSnapshot(
+      db,
+      'team_list',
+      'team',
+      locale,
+      (data) => ({
+        members: data.members.filter((member) => member.slug !== slug),
+      }),
+      locale === 'en' ? 2 : undefined
+    );
 
   it('lists everyone in published order with per-discipline counts', async () => {
     const db = await seeded();
@@ -93,14 +132,39 @@ describe('team views from published snapshots', () => {
     expect(await loadPerson(db, 'en', 'draft-dana')).toBeNull();
   });
 
-  it('hides a member whose snapshot is published but who is not in the published list', async () => {
+  it('hides a member whose snapshot is published but who was removed from the roster', async () => {
     const db = await seeded();
-    await db
-      .update(publishedSnapshot)
-      .set({ entityId: 'ghost' })
-      .where(eq(publishedSnapshot.entityId, 'bo-silva'));
-    expect(await loadPerson(db, 'en', 'ghost')).toBeNull();
+    await removeFromRoster(db, 'bo-silva', 'en');
     expect(await loadPerson(db, 'en', 'bo-silva')).toBeNull();
+    expect(await loadPerson(db, 'es', 'bo-silva')).toBeNull();
+    expect((await loadTeamIndex(db, 'en', search('q=bo silva'))).shown).toEqual([]);
+  });
+
+  it('omits a draft-only member even when the roster lists them', async () => {
+    const db = await seeded();
+    await editSnapshot(
+      db,
+      'team_list',
+      'team',
+      'en',
+      (data) => ({
+        members: [
+          ...data.members,
+          {
+            slug: 'draft-dana',
+            name: 'Dana',
+            role: 'Artist',
+            discipline: 'art',
+            portraitMediaId: null,
+          },
+        ],
+      }),
+      2
+    );
+    expect((await listPublishedTeam(db, 'en')).map((member) => member.slug)).not.toContain(
+      'draft-dana'
+    );
+    expect(await loadPerson(db, 'en', 'draft-dana')).toBeNull();
   });
 
   it('returns a person with neighbours, credits, featured and social links', async () => {
@@ -160,5 +224,95 @@ describe('team views from published snapshots', () => {
     expect(view.shown).toHaveLength(21);
     expect(view.total).toBe(21);
     expect((await loadPerson(db, 'es', 'mar-ortega'))?.next?.slug).toBe('teo-lindqvist');
+    expect((await loadPerson(db, 'es', 'teo-lindqvist'))?.next?.slug).toBe('ines-achebe');
+  });
+  it('lets the English roster decide who is public in Spanish, even when the Spanish list is stale', async () => {
+    const db = await seeded();
+    await removeFromRoster(db, 'kai-moreno', 'en');
+    expect(await loadPerson(db, 'en', 'kai-moreno')).toBeNull();
+    expect(await loadPerson(db, 'es', 'kai-moreno')).toBeNull();
+    for (const lang of ['en', 'es'] as const) {
+      const view = await loadTeamIndex(db, lang, search(''));
+      expect(view.shown.map((member) => member.slug)).not.toContain('kai-moreno');
+      expect(view.total).toBe(22);
+      const teo = await loadPerson(db, lang, 'teo-lindqvist');
+      expect(teo?.next?.slug).toBe('ines-achebe');
+    }
+    expect((await listPublishedTeam(db, 'es')).map((member) => member.slug)).not.toContain(
+      'kai-moreno'
+    );
+  });
+
+  it('uses the localized roster only to order people already in the English roster', async () => {
+    const db = await seeded();
+    await editSnapshot(db, 'team_list', 'team', 'es', (data) => ({
+      members: [
+        data.members.at(-1) as Entry,
+        { ...data.members[0], slug: 'not-in-english', name: 'Not Public' },
+        ...data.members.slice(0, -1),
+      ],
+    }));
+    const es = await listPublishedTeam(db, 'es');
+    expect(es).toHaveLength(23);
+    expect(es[0]?.slug).toBe('rafa-duarte');
+    expect(es.map((member) => member.slug)).not.toContain('not-in-english');
+    expect(await loadPerson(db, 'es', 'not-in-english')).toBeNull();
+    expect((await loadPerson(db, 'es', 'rafa-duarte'))?.previous).toBeNull();
+  });
+
+  it('keeps an English-roster member in Spanish when the Spanish list lacks them', async () => {
+    const db = await seeded();
+    await removeFromRoster(db, 'mar-ortega', 'es');
+    const es = await listPublishedTeam(db, 'es');
+    expect(es.map((member) => member.slug)).toContain('mar-ortega');
+    expect(es.at(-1)?.slug).toBe('mar-ortega');
+  });
+
+  it('decides which roles are open from the source job, not the translation', async () => {
+    const db = await seeded();
+    await editSnapshot(
+      db,
+      'job',
+      'technical-sound-designer',
+      'en',
+      (data) => ({ ...data, status: 'closed' }),
+      2
+    );
+    for (const lang of ['en', 'es'] as const) {
+      expect(await listPublishedJobs(db, lang, { status: 'open' })).toEqual([]);
+      const view = await loadTeamIndex(db, lang, search(''));
+      expect(view.openRoleCount).toBe(0);
+      expect(view.openRole).toBeNull();
+    }
+    const all = await listPublishedJobs(db, 'es');
+    expect(all[0]?.status).toBe('closed');
+  });
+
+  it('opens a role in Spanish when the source job opens, whatever the translation says', async () => {
+    const db = await seeded();
+    await editSnapshot(db, 'job', 'technical-sound-designer', 'es', (data) => ({
+      ...data,
+      status: 'closed',
+    }));
+    expect(await listPublishedJobs(db, 'es', { status: 'open' })).toHaveLength(1);
+  });
+
+  it('flags a stale game title shown in the credits, and ignores games that are not shown', async () => {
+    const db = await seeded();
+    await editSnapshot(db, 'team_member', 'kai-moreno', 'es', (data) => data);
+    await db
+      .update(publishedSnapshot)
+      .set({ sourceVersion: 3 })
+      .where(
+        and(
+          eq(publishedSnapshot.entityType, 'team_member'),
+          eq(publishedSnapshot.entityId, 'kai-moreno'),
+          eq(publishedSnapshot.locale, 'es')
+        )
+      );
+    expect((await loadPerson(db, 'es', 'kai-moreno'))?.notices.stale).toBe(false);
+    await editSnapshot(db, 'game', 'driftlight', 'en', (data) => data, 2);
+    expect((await loadPerson(db, 'es', 'kai-moreno'))?.notices.stale).toBe(true);
+    expect((await loadPerson(db, 'es', 'mar-ortega'))?.notices.stale).toBe(false);
   });
 });

@@ -58,6 +58,7 @@ export async function loadPerson(db: Db, lang: Locale, rawSlug: unknown) {
       game,
       title: published?.data.title ?? game.charAt(0).toUpperCase() + game.slice(1),
       fallback: published?.fallback ?? false,
+      stale: published?.stale ?? false,
       credits: member.credits.filter((credit) => credit.game === game),
     };
   });
@@ -73,9 +74,15 @@ export async function loadPerson(db: Db, lang: Locale, rawSlug: unknown) {
     creditGroups,
     featured: links.filter((link) => link.kind !== 'social'),
     social: links.filter((link) => link.kind === 'social'),
-    notices: getContentNotices([
-      member,
-      ...creditGroups.map((group) => ({ fallback: group.fallback, stale: false })),
-    ]),
+    notices: getContentNotices([member, ...creditGroups]),
   };
+}
+
+/** The languages in which this person's page is public, so hreflang never points at a 404. */
+export async function loadPersonLocales(db: Db, lang: Locale, rawSlug: unknown) {
+  const other: Locale = lang === 'en' ? 'es' : 'en';
+  const otherView = await loadPerson(db, other, rawSlug);
+  return (
+    lang === 'en' ? ['en', ...(otherView ? ['es'] : [])] : [...(otherView ? ['en'] : []), 'es']
+  ) as Locale[];
 }
