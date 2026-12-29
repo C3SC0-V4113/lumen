@@ -1,4 +1,6 @@
+import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /**
  * Keeps imports on the `@/` alias (see AGENTS.md, "Imports"). The relative specifier is resolved
@@ -12,10 +14,20 @@ import path from 'node:path';
  * `require()` and `vi.mock`-style calls, with plain strings or substitution-free template literals.
  */
 
-const MOCK_METHODS = new Set(['mock', 'doMock', 'unmock', 'importActual', 'importMock']);
+const MOCK_METHODS = new Set([
+  'mock',
+  'doMock',
+  'unmock',
+  'doUnmock',
+  'importActual',
+  'importMock',
+]);
+
+// The repository root is where this file lives (one level up), whatever directory ESLint runs from.
+const DEFAULT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 // Astro hands each <script> block to ESLint as a virtual `<file>.astro/<n>.ts`; resolve from the .astro file.
-const realFilename = (filename) => filename.match(/^(.*\.astro)[\\/][^\\/]+$/)?.[1] ?? filename;
+const realFilename = (filename) => filename.match(/^(.*\.astro)[\\/]\d+\.[jt]s$/)?.[1] ?? filename;
 
 const topFolder = (relative) => {
   const parts = relative.split(path.sep);
@@ -41,20 +53,32 @@ const staticValue = (node) => {
   return null;
 };
 
+// A directory import lands on its index file, so it is judged by the folder it names.
+const isDirectory = (candidate) => {
+  try {
+    return fs.statSync(candidate).isDirectory();
+  } catch {
+    return false;
+  }
+};
+
 const isRelative = (specifier) => /^\.\.?(\/|\\|$)/.test(specifier);
 
 /** @type {import('eslint').Rule.RuleModule} */
 export default {
   meta: {
     type: 'problem',
-    schema: [],
+    // `root` only exists so a unit test can point the rule at a fixture tree.
+    schema: [
+      { type: 'object', properties: { root: { type: 'string' } }, additionalProperties: false },
+    ],
     messages: {
       useAlias:
         "Use the '@/' alias instead of '{{specifier}}' (it leaves its feature or top-level folder, or reaches src from outside).",
     },
   },
   create(context) {
-    const root = context.cwd;
+    const root = context.options[0]?.root ?? DEFAULT_ROOT;
     const src = path.join(root, 'src');
     const file = realFilename(context.filename);
     const fileInSrc = isInside(src, file);
@@ -62,7 +86,8 @@ export default {
     const check = (node, specifier) => {
       if (specifier === null || !isRelative(specifier)) return;
       const clean = specifier.split(/[?#]/)[0];
-      const target = path.resolve(path.dirname(file), clean);
+      const resolved = path.resolve(path.dirname(file), clean);
+      const target = isDirectory(resolved) ? path.join(resolved, 'index') : resolved;
       const targetInSrc = isInside(src, target);
 
       if (!fileInSrc) {
@@ -80,7 +105,9 @@ export default {
         }
         return;
       }
-      const climbsTwice = /^\.\.[\\/]\.\.(?:[\\/]|$)/.test(clean);
+      const climbsTwice = /^\.\.\/\.\.(?:\/|$)/.test(
+        path.posix.normalize(clean.replaceAll('\\', '/'))
+      );
       if (topFolder(from) !== topFolder(to) || climbsTwice) {
         context.report({ node, messageId: 'useAlias', data: { specifier } });
       }
@@ -107,11 +134,9 @@ export default {
         const isRequire = callee.type === 'Identifier' && callee.name === 'require';
         const isMock =
           callee.type === 'MemberExpression' &&
-          !callee.computed &&
           callee.object.type === 'Identifier' &&
           (callee.object.name === 'vi' || callee.object.name === 'jest') &&
-          callee.property.type === 'Identifier' &&
-          MOCK_METHODS.has(callee.property.name);
+          MOCK_METHODS.has(callee.computed ? staticValue(callee.property) : callee.property.name);
         if (isRequire || isMock) check(node.arguments[0], staticValue(node.arguments[0]));
       },
     };

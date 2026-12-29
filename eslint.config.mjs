@@ -61,7 +61,7 @@ const eslintConfig = defineConfig([
     // Type-aware rules need real files in tsconfig.json. The virtual `<file>.astro/<n>.ts` blocks that
     // Astro makes from <script> tags keep the processor's `project: null`, so they get the rest below.
     files: ['**/*.{ts,tsx,mts,cts}'],
-    ignores: ['**/*.astro/*.ts'],
+    ignores: ['**/*.astro/[0-9]*.ts'],
     languageOptions: {
       parserOptions: {
         project: './tsconfig.json',
@@ -73,7 +73,7 @@ const eslintConfig = defineConfig([
     },
   },
   {
-    files: ['**/*.{ts,tsx,mts,cts}'],
+    files: ['**/*.{ts,tsx,mts,cts}', '**/*.astro/[0-9]*.js'],
     rules: {
       '@typescript-eslint/consistent-type-imports': [
         'error',
