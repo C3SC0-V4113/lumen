@@ -4,10 +4,10 @@ import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 
-import * as schema from '../src/db/schema';
-import { seed } from '../src/db/seed';
+import * as schema from '@/db/schema';
+import { seed } from '@/db/seed';
 
-import type { Db } from '../src/db';
+import type { Db } from '@/db';
 
 function serializeParameter(value: unknown, index: number): string {
   if (value === null) return 'NULL';

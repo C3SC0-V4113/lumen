@@ -12,7 +12,7 @@ import {
   sectionKinds,
   stalePolicies,
   textColors,
-} from '../../../db/enums';
+} from '@/db/enums';
 
 const linkHref = z.string().refine((value) => {
   try {

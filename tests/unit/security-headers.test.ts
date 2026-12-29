@@ -14,7 +14,7 @@ import {
   securityHeaders,
   staticSecurityHeaders,
   shouldRedirectToHttps,
-} from '../../src/lib/security-headers';
+} from '@/lib/security-headers';
 
 describe('security headers', () => {
   it('keeps the configured inline theme hash synchronized with its source', () => {

@@ -1,8 +1,9 @@
-import { readLocalized, readLocalizedMany, type Locale } from '../../content/server/snapshots';
-import { memberSchema, teamListSchema } from '../../content/shared/schemas';
+import { readLocalized, readLocalizedMany, type Locale } from '@/features/content/server/snapshots';
+import { memberSchema, teamListSchema } from '@/features/content/shared/schemas';
+
 import { parseMemberSlug } from '../shared/params';
 
-import type { Db } from '../../../db';
+import type { Db } from '@/db';
 
 /**
  * The published team for a locale. The English (source) `team_list` decides who is public in

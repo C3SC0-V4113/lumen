@@ -1,10 +1,10 @@
 ---
 import { Users } from 'lucide-react';
 
-import ContentNotices from '../../../components/common/content-notices.astro';
-import PageHeading from '../../../components/common/page-heading.astro';
-import { Badge } from '../../../components/ui/badge';
-import { buttonVariants } from '../../../components/ui/button';
+import ContentNotices from '@/components/common/content-notices.astro';
+import PageHeading from '@/components/common/page-heading.astro';
+import { Badge } from '@/components/ui/badge';
+import { buttonVariants } from '@/components/ui/button';
 import {
   Empty,
   EmptyContent,
@@ -12,11 +12,12 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from '../../../components/ui/empty';
-import { getLocalizedPath, t, tf, type Locale } from '../../../i18n';
-import { contentLang } from '../../../i18n/content';
-import Site from '../../../layouts/site.astro';
-import { disciplineKeys } from '../../team/shared/presentation';
+} from '@/components/ui/empty';
+import { disciplineKeys } from '@/features/team/shared/presentation';
+import { getLocalizedPath, t, tf, type Locale } from '@/i18n';
+import { contentLang } from '@/i18n/content';
+import Site from '@/layouts/site.astro';
+
 import { formatDeadline, jobStatusKeys } from '../shared/apply';
 
 import type { JobsIndexView } from '../server/views';

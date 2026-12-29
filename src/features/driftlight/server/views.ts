@@ -1,10 +1,10 @@
-import { t } from '../../../i18n';
-import { getContentNotices } from '../../../i18n/content';
-import { getPublishedGame } from '../../games/server/queries';
-import { getPublishedHome } from '../../home/server/queries';
+import { getPublishedGame } from '@/features/games/server/queries';
+import { getPublishedHome } from '@/features/home/server/queries';
+import { t } from '@/i18n';
+import { getContentNotices } from '@/i18n/content';
 
-import type { Db } from '../../../db';
-import type { Locale } from '../../content/server/snapshots';
+import type { Db } from '@/db';
+import type { Locale } from '@/features/content/server/snapshots';
 
 export type DriftlightView = NonNullable<Awaited<ReturnType<typeof loadDriftlight>>>;
 

@@ -1,10 +1,11 @@
 import { and, eq } from 'drizzle-orm';
 
-import { publishedSnapshot, settings } from '../../../db/schema';
+import { publishedSnapshot, settings } from '@/db/schema';
+
 import { settingsSchema } from '../shared/schemas';
 
-import type { Db } from '../../../db';
-import type { entityTypes, locales } from '../../../db/enums';
+import type { Db } from '@/db';
+import type { entityTypes, locales } from '@/db/enums';
 
 export type Locale = (typeof locales)[number];
 export type SnapshotType = (typeof entityTypes)[number];

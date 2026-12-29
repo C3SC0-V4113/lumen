@@ -1,14 +1,15 @@
 import { and, eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { publishedSnapshot, settings, teamMember } from '../../src/db/schema';
-import { seed } from '../../src/db/seed';
-import { listPublishedJobs, listSourceOpenJobs } from '../../src/features/jobs/server/queries';
-import { listPublishedTeam, isMemberPublic } from '../../src/features/team/server/queries';
-import { loadPerson, loadPersonLocales, loadTeamIndex } from '../../src/features/team/server/views';
+import { publishedSnapshot, settings, teamMember } from '@/db/schema';
+import { seed } from '@/db/seed';
+import { listPublishedJobs, listSourceOpenJobs } from '@/features/jobs/server/queries';
+import { listPublishedTeam, isMemberPublic } from '@/features/team/server/queries';
+import { loadPerson, loadPersonLocales, loadTeamIndex } from '@/features/team/server/views';
+
 import { createTestDb } from '../helpers/db';
 
-import type { Db } from '../../src/db';
+import type { Db } from '@/db';
 
 type Entry = { slug: string } & Record<string, unknown>;
 type Snapshot = Record<string, unknown> & { members: Entry[] };

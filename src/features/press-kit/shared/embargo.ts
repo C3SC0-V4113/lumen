@@ -1,4 +1,4 @@
-import type { RichText } from '../../content/shared/schemas';
+import type { RichText } from '@/features/content/shared/schemas';
 
 /** An embargo holds while its time is in the future; a row without a time has none. */
 export function isEmbargoed(until: Date | null | undefined, now: Date): boolean {

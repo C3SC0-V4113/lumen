@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { classifyStoredEmbargo } from '../../src/features/press-kit/shared/embargo';
+import { classifyStoredEmbargo } from '@/features/press-kit/shared/embargo';
 
 describe('stored embargo classification', () => {
   it('treats a missing value as no embargo', () => {

@@ -3,7 +3,7 @@ import { and, eq, ne, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/d1';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import * as schema from '../../src/db/schema';
+import * as schema from '@/db/schema';
 import {
   account,
   auditLog,
@@ -12,7 +12,7 @@ import {
   passwordReset,
   session,
   user,
-} from '../../src/db/schema';
+} from '@/db/schema';
 import {
   acceptInvitation,
   createInvitation,
@@ -23,8 +23,8 @@ import {
   PASSWORD_RESET_TTL_MS,
   redeemPasswordReset,
   setPasswordFromLink,
-} from '../../src/features/auth/server/links';
-import { hashPassword, verifyPassword } from '../../src/features/auth/server/password';
+} from '@/features/auth/server/links';
+import { hashPassword, verifyPassword } from '@/features/auth/server/password';
 import {
   clientNetwork,
   linkLimits,
@@ -32,18 +32,19 @@ import {
   refundAttempt,
   reserveAttempt,
   signInLimits,
-} from '../../src/features/auth/server/rate-limit';
-import { endSession, readSession } from '../../src/features/auth/server/session';
-import { signIn } from '../../src/features/auth/server/sign-in';
-import { trustDevice } from '../../src/features/auth/server/trusted-device';
-import { setUserActive, setUserRole } from '../../src/features/auth/server/users';
+} from '@/features/auth/server/rate-limit';
+import { endSession, readSession } from '@/features/auth/server/session';
+import { signIn } from '@/features/auth/server/sign-in';
+import { trustDevice } from '@/features/auth/server/trusted-device';
+import { setUserActive, setUserRole } from '@/features/auth/server/users';
+
 import { createLocalD1 } from '../helpers/d1';
 
-import type { Db } from '../../src/db';
-import type { UserRole } from '../../src/db/enums';
-import type { Actor } from '../../src/features/auth/server/audit';
+import type { Db } from '@/db';
+import type { UserRole } from '@/db/enums';
+import type { Actor } from '@/features/auth/server/audit';
 
-vi.mock('../../src/features/auth/server/password', { spy: true });
+vi.mock('@/features/auth/server/password', { spy: true });
 // Every step crosses into workerd, and password hashing is slow on purpose.
 vi.setConfig({ testTimeout: 60_000 });
 

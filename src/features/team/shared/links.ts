@@ -1,4 +1,4 @@
-import type { RichText } from '../../content/shared/schemas';
+import type { RichText } from '@/features/content/shared/schemas';
 
 /** Team links open in a new tab, so only plain web addresses are allowed (no mailto:). */
 export function safeExternalUrl(value: string): string | null {

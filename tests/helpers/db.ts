@@ -4,9 +4,9 @@ import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 
-import * as schema from '../../src/db/schema';
+import * as schema from '@/db/schema';
 
-import type { Db } from '../../src/db';
+import type { Db } from '@/db';
 
 const migrationsDirectory = join(process.cwd(), 'migrations');
 

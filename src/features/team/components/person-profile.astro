@@ -3,10 +3,9 @@ import { SITE_URL } from 'astro:env/server';
 import { cn } from 'cn';
 import { ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
 
-import { TeamAvatar } from './team-avatar';
-import ContentNotices from '../../../components/common/content-notices.astro';
-import RichText from '../../../components/common/rich-text.astro';
-import { Badge } from '../../../components/ui/badge';
+import ContentNotices from '@/components/common/content-notices.astro';
+import RichText from '@/components/common/rich-text.astro';
+import { Badge } from '@/components/ui/badge';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -14,11 +13,13 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
-} from '../../../components/ui/breadcrumb';
-import { buttonVariants } from '../../../components/ui/button';
-import { Pagination, PaginationContent, PaginationItem } from '../../../components/ui/pagination';
-import { getLocalizedPath, t, tf, type Locale } from '../../../i18n';
-import Site from '../../../layouts/site.astro';
+} from '@/components/ui/breadcrumb';
+import { buttonVariants } from '@/components/ui/button';
+import { Pagination, PaginationContent, PaginationItem } from '@/components/ui/pagination';
+import { getLocalizedPath, t, tf, type Locale } from '@/i18n';
+import Site from '@/layouts/site.astro';
+
+import { TeamAvatar } from './team-avatar';
 import { personJsonLd, richTextToPlainText, truncate } from '../shared/links';
 import { contentLang, disciplineKeys, getFirstName, getInitials } from '../shared/presentation';
 

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { darkBackgrounds, lightBackgrounds, textColors } from '../../src/db/enums';
+import { darkBackgrounds, lightBackgrounds, textColors } from '@/db/enums';
 import {
   darkBackgroundClasses,
   darkTextColorClasses,
   lightBackgroundClasses,
   textColorClasses,
-} from '../../src/features/home/shared/section-colors';
+} from '@/features/home/shared/section-colors';
 
 describe('home section color catalog', () => {
   it('maps every light background enum to a static class', () => {

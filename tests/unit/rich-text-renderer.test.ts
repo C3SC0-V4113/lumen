@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
-import { RichTextRenderer, safeRichTextHref } from '../../src/components/common/rich-text-renderer';
+import { RichTextRenderer, safeRichTextHref } from '@/components/common/rich-text-renderer';
 
 describe('rich text renderer links', () => {
   it.each(['https://example.com', 'http://example.com', 'mailto:press@example.com'])(

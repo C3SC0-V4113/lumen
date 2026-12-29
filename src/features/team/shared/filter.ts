@@ -1,4 +1,4 @@
-import { disciplines } from '../../../db/enums';
+import { disciplines } from '@/db/enums';
 
 import type { Discipline, TeamParams } from './params';
 

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { getPlatformProxy } from 'wrangler';
 
-import { getDb } from '../../src/db';
+import { getDb } from '@/db';
 
 /**
  * A real local D1 in workerd, empty and not persisted, with every migration applied. Slower than

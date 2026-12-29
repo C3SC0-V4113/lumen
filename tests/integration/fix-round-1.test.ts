@@ -1,14 +1,15 @@
 import { and, eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { publishedSnapshot, settings } from '../../src/db/schema';
-import { seed } from '../../src/db/seed';
-import { loadDriftlight } from '../../src/features/driftlight/server/views';
-import { loadJob, loadJobsIndex } from '../../src/features/jobs/server/views';
-import { loadPressKit } from '../../src/features/press-kit/server/views';
-import { collectSitemapEntries } from '../../src/features/seo/server/sitemap';
-import { isMemberPublic, listPublishedTeam } from '../../src/features/team/server/queries';
-import { loadPerson, loadPersonLocales } from '../../src/features/team/server/views';
+import { publishedSnapshot, settings } from '@/db/schema';
+import { seed } from '@/db/seed';
+import { loadDriftlight } from '@/features/driftlight/server/views';
+import { loadJob, loadJobsIndex } from '@/features/jobs/server/views';
+import { loadPressKit } from '@/features/press-kit/server/views';
+import { collectSitemapEntries } from '@/features/seo/server/sitemap';
+import { isMemberPublic, listPublishedTeam } from '@/features/team/server/queries';
+import { loadPerson, loadPersonLocales } from '@/features/team/server/views';
+
 import { createTestDb } from '../helpers/db';
 
 const now = new Date('2026-12-28T12:00:00Z');

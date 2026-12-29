@@ -1,6 +1,6 @@
-import { getLocalizedPath } from '../i18n';
+import { getLocalizedPath } from '@/i18n';
 
-import type { Locale } from '../i18n';
+import type { Locale } from '@/i18n';
 
 export interface SitemapEntry {
   /** English (unprefixed) path. */

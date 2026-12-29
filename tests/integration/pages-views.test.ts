@@ -1,12 +1,13 @@
 import { and, eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { pressKit, publishedSnapshot, settings } from '../../src/db/schema';
-import { seed } from '../../src/db/seed';
-import { loadDriftlight } from '../../src/features/driftlight/server/views';
-import { loadJob, loadJobsIndex } from '../../src/features/jobs/server/views';
-import { loadPressKit } from '../../src/features/press-kit/server/views';
-import { collectSitemapEntries } from '../../src/features/seo/server/sitemap';
+import { pressKit, publishedSnapshot, settings } from '@/db/schema';
+import { seed } from '@/db/seed';
+import { loadDriftlight } from '@/features/driftlight/server/views';
+import { loadJob, loadJobsIndex } from '@/features/jobs/server/views';
+import { loadPressKit } from '@/features/press-kit/server/views';
+import { collectSitemapEntries } from '@/features/seo/server/sitemap';
+
 import { createTestDb } from '../helpers/db';
 
 describe('public page views from published snapshots', () => {

@@ -1,10 +1,8 @@
 ---
 import { SearchX } from 'lucide-react';
 
-import TeamCard from './team-card.astro';
-import TeamFilters from './team-filters.astro';
-import ContentNotices from '../../../components/common/content-notices.astro';
-import { buttonVariants } from '../../../components/ui/button';
+import ContentNotices from '@/components/common/content-notices.astro';
+import { buttonVariants } from '@/components/ui/button';
 import {
   Empty,
   EmptyContent,
@@ -12,9 +10,12 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from '../../../components/ui/empty';
-import { getLocalizedPath, t, tf, type Locale } from '../../../i18n';
-import Site from '../../../layouts/site.astro';
+} from '@/components/ui/empty';
+import { getLocalizedPath, t, tf, type Locale } from '@/i18n';
+import Site from '@/layouts/site.astro';
+
+import TeamCard from './team-card.astro';
+import TeamFilters from './team-filters.astro';
 import { contentLang, getCountText } from '../shared/presentation';
 
 import type { TeamIndexView } from '../server/views';

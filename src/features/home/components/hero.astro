@@ -1,9 +1,10 @@
 ---
+import ContentNotices from '@/components/common/content-notices.astro';
+import RichText from '@/components/common/rich-text.astro';
+import { buttonVariants } from '@/components/ui/button';
+import { t, type Locale } from '@/i18n';
+
 import { BeaconControl } from './beacon-control';
-import ContentNotices from '../../../components/common/content-notices.astro';
-import RichText from '../../../components/common/rich-text.astro';
-import { buttonVariants } from '../../../components/ui/button';
-import { t, type Locale } from '../../../i18n';
 
 import type { HomeSection } from '../shared/section-colors';
 interface Props {

@@ -1,13 +1,14 @@
 import { eq, sql } from 'drizzle-orm';
 
-import { pressKit } from '../../../db/schema';
-import { getContentNotices } from '../../../i18n/content';
-import { getSettings, type Locale } from '../../content/server/snapshots';
-import { getPublishedGame } from '../../games/server/queries';
-import { listPublishedTeam } from '../../team/server/queries';
+import { pressKit } from '@/db/schema';
+import { getSettings, type Locale } from '@/features/content/server/snapshots';
+import { getPublishedGame } from '@/features/games/server/queries';
+import { listPublishedTeam } from '@/features/team/server/queries';
+import { getContentNotices } from '@/i18n/content';
+
 import { classifyStoredEmbargo, isEmbargoed, richTextParagraphs } from '../shared/embargo';
 
-import type { Db } from '../../../db';
+import type { Db } from '@/db';
 
 export type PressKitView = Awaited<ReturnType<typeof loadPressKit>>;
 
