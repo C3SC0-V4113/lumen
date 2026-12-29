@@ -28,6 +28,10 @@ export const textColors = [
   'glow_teal',
 ] as const;
 
+export const userRoles = ['admin', 'editor', 'translator', 'contributor'] as const;
+
+export type UserRole = (typeof userRoles)[number];
+
 export const enumSql = {
   locale: locales,
   discipline: disciplines,
@@ -48,4 +52,5 @@ export const enumSql = {
   lightBackground: lightBackgrounds,
   darkBackground: darkBackgrounds,
   textColor: textColors,
+  userRole: userRoles,
 } as const;

@@ -1,3 +1,5 @@
+import { isPrivateRequest } from './cms-path';
+
 export const securityHeaders = {
   'Strict-Transport-Security': 'max-age=63072000; includeSubDomains',
   'X-Frame-Options': 'DENY',
@@ -12,6 +14,17 @@ export const securityHeaders = {
 export const staticSecurityHeaders = {
   ...securityHeaders,
   'Content-Security-Policy': "default-src 'self'; frame-ancestors 'none'",
+} as const;
+
+/**
+ * For the CMS and every action, including redirects and refusals. One-time links carry their token
+ * in the URL, so no other site may receive it. `no-referrer` would be stricter, but it also makes
+ * browsers send `Origin: null` with same-origin form posts, which the origin check refuses.
+ */
+export const privateHeaders = {
+  'Cache-Control': 'no-store',
+  'X-Robots-Tag': 'noindex, nofollow',
+  'Referrer-Policy': 'same-origin',
 } as const;
 
 const loopbackHosts = new Set(['localhost', '127.0.0.1', '[::1]']);
@@ -50,6 +63,9 @@ export function hardenResponse(response: Response, url: URL, siteEnv: string) {
   applySecurityHeaders(headers, url.protocol);
   const robotsTag = getRobotsTag(siteEnv);
   if (robotsTag) headers.set('X-Robots-Tag', robotsTag);
+  if (isPrivateRequest(url)) {
+    for (const [name, value] of Object.entries(privateHeaders)) headers.set(name, value);
+  }
   headers.set(
     'Content-Security-Policy',
     getContentSecurityPolicyHeader(

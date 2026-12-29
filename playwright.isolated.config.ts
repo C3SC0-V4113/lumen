@@ -21,6 +21,8 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
     command: [
+      // Before the build, which copies `.dev.vars`. An existing secret is kept.
+      'pnpm run auth:secret',
       `rm -rf ${state}`,
       `pnpm exec wrangler d1 migrations apply lumen-local --local --persist-to ${state}`,
       'pnpm run db:seed:sql',

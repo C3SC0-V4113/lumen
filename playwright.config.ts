@@ -1,4 +1,9 @@
+import { randomBytes } from 'node:crypto';
+
 import { defineConfig, devices } from '@playwright/test';
+
+// Workers and the web server inherit this process's environment, so all of them see one value.
+process.env.E2E_PASSWORD ??= randomBytes(18).toString('base64url');
 
 const baseUrl = 'http://127.0.0.1:4174';
 
@@ -20,7 +25,7 @@ export default defineConfig({
   ],
   webServer: {
     command:
-      'pnpm run db:migrate:local && pnpm run db:seed:local && pnpm run build && pnpm exec astro preview --ignore-lock --host 127.0.0.1 --port 4174',
+      'pnpm run auth:secret && pnpm run db:migrate:local && pnpm run db:seed:local && pnpm exec tsx tests/e2e/setup/accounts.ts && pnpm run build && pnpm exec astro preview --ignore-lock --host 127.0.0.1 --port 4174',
     url: 'http://127.0.0.1:4174',
     reuseExistingServer: false,
     timeout: 120_000,

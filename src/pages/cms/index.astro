@@ -1,0 +1,9 @@
+---
+import SignedInPage from '@/features/auth/components/signed-in-page.astro';
+import { loadSignedInPage } from '@/features/auth/server/pages';
+
+const page = await loadSignedInPage(Astro);
+if (page instanceof Response) return page;
+---
+
+<SignedInPage lang="en" page={page} />
