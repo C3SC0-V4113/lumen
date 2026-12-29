@@ -13,7 +13,82 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  # One job per browser, all at the same time. A failure in one browser must not hide the others.
+  e2e:
+    name: e2e (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # One uniquely named output per leg, set only by the last step, after the tests passed.
+    outputs:
+      chromium: ${{ steps.passed.outputs.chromium }}
+      firefox: ${{ steps.passed.outputs.firefox }}
+      webkit: ${{ steps.passed.outputs.webkit }}
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Browser binaries are cached per browser and @playwright/test version, so a bump invalidates
+      # the cache. OS-level deps are not cacheable, so on a hit we still run install-deps.
+      # The key also carries the Ubuntu release and CPU architecture: ubuntu-latest can move to a new
+      # release while runner.os stays Linux, and browser archives differ per release.
+      - name: Resolve Playwright version and runner image
+        id: playwright-version
+        run: |
+          echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+          . /etc/os-release
+          echo "image=${ID}-${VERSION_ID}-${RUNNER_ARCH}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.playwright-version.outputs.image }}-playwright-${{ matrix.browser }}-${{ steps.playwright-version.outputs.version }}
+
+      - name: Install Playwright browser
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+
+      - name: Install Playwright OS dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps ${{ matrix.browser }}
+
+      - name: Run Playwright tests
+        # The Playwright web server command already runs db:migrate:local before the build and seed.
+        run: pnpm exec playwright test --project=${{ matrix.browser }}
+
+      - name: Upload Playwright report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report-${{ matrix.browser }}
+          path: playwright-report/
+          retention-days: 7
+
+      - name: Record that this browser passed
+        id: passed
+        run: echo "${{ matrix.browser }}=passed" >> "$GITHUB_OUTPUT"
+
+  # The isolated suite changes its own database and runs on Chromium only, once. It has its own job
+  # so it runs alongside the browser jobs instead of lengthening the Chromium one.
+  e2e-isolated:
+    name: e2e (isolated, chromium)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -32,22 +107,25 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # CI runs chromium only; the full firefox/webkit matrix stays on the local
-      # `test:e2e` script. Browser binaries are cached keyed by the installed
-      # @playwright/test version so a bump invalidates the cache. OS-level deps
-      # are not cacheable, so on a hit we still run install-deps.
-      - name: Resolve Playwright version
+      # Browser binaries are cached per browser and @playwright/test version, so a bump invalidates
+      # the cache. OS-level deps are not cacheable, so on a hit we still run install-deps.
+      # The key also carries the Ubuntu release and CPU architecture: ubuntu-latest can move to a new
+      # release while runner.os stays Linux, and browser archives differ per release.
+      - name: Resolve Playwright version and runner image
         id: playwright-version
-        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+          . /etc/os-release
+          echo "image=${ID}-${VERSION_ID}-${RUNNER_ARCH}" >> "$GITHUB_OUTPUT"
 
       - name: Cache Playwright browsers
         id: playwright-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-chromium-${{ steps.playwright-version.outputs.version }}
+          key: ${{ steps.playwright-version.outputs.image }}-playwright-chromium-${{ steps.playwright-version.outputs.version }}
 
-      - name: Install Playwright browsers
+      - name: Install Playwright browser
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: pnpm exec playwright install --with-deps chromium
 
@@ -55,15 +133,39 @@ jobs:
         if: steps.playwright-cache.outputs.cache-hit == 'true'
         run: pnpm exec playwright install-deps chromium
 
-      - name: Run Playwright tests
-        run: pnpm run db:migrate:local && pnpm exec playwright test --project=chromium && pnpm exec playwright test -c playwright.isolated.config.ts
+      - name: Run isolated Playwright tests
+        run: pnpm exec playwright test -c playwright.isolated.config.ts
 
       - name: Upload Playwright report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: playwright-report
-          path: |
-            playwright-report/
-            playwright-report-isolated/
+          name: playwright-report-isolated
+          path: playwright-report-isolated/
           retention-days: 7
+
+  # Single stable check name. It passes only when every job succeeded and each browser leg left its
+  # own proof: skipped, cancelled and missing legs all fail.
+  test:
+    name: test
+    needs: [e2e, e2e-isolated]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every Playwright job to succeed
+        env:
+          E2E_RESULT: ${{ needs.e2e.result }}
+          ISOLATED_RESULT: ${{ needs.e2e-isolated.result }}
+          CHROMIUM: ${{ needs.e2e.outputs.chromium }}
+          FIREFOX: ${{ needs.e2e.outputs.firefox }}
+          WEBKIT: ${{ needs.e2e.outputs.webkit }}
+        run: |
+          echo "e2e=$E2E_RESULT isolated=$ISOLATED_RESULT chromium=$CHROMIUM firefox=$FIREFOX webkit=$WEBKIT"
+          status=0
+          [ "$E2E_RESULT" = "success" ] || { echo "e2e jobs did not succeed" >&2; status=1; }
+          [ "$ISOLATED_RESULT" = "success" ] || { echo "isolated job did not succeed" >&2; status=1; }
+          [ "$CHROMIUM" = "passed" ] || { echo "chromium has no proof of passing" >&2; status=1; }
+          [ "$FIREFOX" = "passed" ] || { echo "firefox has no proof of passing" >&2; status=1; }
+          [ "$WEBKIT" = "passed" ] || { echo "webkit has no proof of passing" >&2; status=1; }
+          exit "$status"
