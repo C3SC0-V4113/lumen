@@ -36,6 +36,25 @@ pnpm install
 pnpm run dev
 ```
 
+### CMS accounts
+
+`/cms/login` needs `BETTER_AUTH_SECRET`. Without it the public site works and the CMS stays closed.
+`/cms` answers 404 to anyone without a session; access rules and the permission table are in
+`docs/adr/0012-cms-guard-and-permissions.md`.
+There are no default accounts: the first admin comes from an invitation link printed once by a script.
+
+```sh
+pnpm run auth:secret        # writes a random secret to .dev.vars, which Git ignores
+pnpm run db:migrate:local
+pnpm run auth:invite-admin --email you@example.com --name "Your name"
+```
+
+The link uses `http://localhost:4321`; pass `--origin` for another address and `--locale es` for
+Spanish. Later invitations and password resets are created by an admin. Staging setup is in
+[`docs/runbooks/deploy.md`](docs/runbooks/deploy.md), and the design in
+[ADR 0009](docs/adr/0009-authentication-and-sessions.md) and
+[ADR 0010](docs/adr/0010-password-hashing.md).
+
 See [DESIGN.md](DESIGN.md) for surfaces, tokens, typography, and interface rules. Durable product
 constraints are recorded in [docs/adr/](docs/adr/).
 
@@ -60,7 +79,7 @@ pnpm run check
 - `@shadcn/lint` enforcing the design system rules in `DESIGN.md`.
 - React Doctor and React Scan.
 - Vitest and React Testing Library.
-- Playwright E2E testing.
+- Playwright E2E testing. CI runs the suite in Chromium, Firefox and WebKit as parallel jobs, plus the isolated suite on Chromium.
 - Conventional commit linting.
 
 ## shadcn MCP

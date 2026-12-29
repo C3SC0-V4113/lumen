@@ -6,6 +6,12 @@ test.describe.configure({ mode: 'serial' });
 
 const fact = 'Tend a floating lighthouse';
 
+test('starts with the auth secret, so the sign-in page works', async ({ request }) => {
+  const response = await request.get('/es/cms/login');
+  expect(response.status()).toBe(200);
+  expect(await response.text()).toContain('name="csrf"');
+});
+
 test.describe('press kit with a stored embargo that is not a date', () => {
   test.afterEach(() => d1('DELETE FROM press_kit;'));
 
@@ -169,5 +175,42 @@ test.describe('a real failure', () => {
     expect(sitemap.status()).toBe(500);
     expect(sitemap.headers()['content-type']).not.toContain('xml');
     expect((await request.get('/robots.txt')).status()).toBe(200);
+  });
+});
+
+test.describe('a guard that cannot read the accounts', () => {
+  test.afterAll(() => d1('ALTER TABLE user_off RENAME TO user;'));
+
+  test('answers a 500 in the language of the address, and only to somebody it knows', async ({
+    page,
+    request,
+  }) => {
+    await page.goto('/es/cms/login');
+    await page.getByLabel('Correo electrónico', { exact: true }).fill('editor@e2e.test');
+    await page.getByLabel('Contraseña', { exact: true }).fill(process.env.E2E_PASSWORD ?? '');
+    await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click();
+    await expect(page).toHaveURL('/es/cms');
+
+    d1('ALTER TABLE user RENAME TO user_off;');
+    for (const [path, lang, title] of [
+      ['/es/cms', 'es', 'Algo salió mal'],
+      ['/cms', 'en', 'Something went wrong'],
+    ]) {
+      const response = await page.request.get(path);
+      expect(response.status(), path).toBe(500);
+      const html = await response.text();
+      expect(html).toContain(`<html lang="${lang}"`);
+      expect(html).toContain(title);
+      expect(html).not.toContain('rel="canonical"');
+      expect(response.headers()).toMatchObject({
+        'cache-control': 'no-store',
+        'x-robots-tag': 'noindex, nofollow',
+        'referrer-policy': 'same-origin',
+        'x-frame-options': 'DENY',
+      });
+      expect((await request.get(path)).status(), path).toBe(404);
+    }
+    for (const path of ['/', '/es', '/team', '/sitemap.xml', '/robots.txt'])
+      expect((await page.request.get(path)).status(), path).toBe(200);
   });
 });

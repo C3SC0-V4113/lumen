@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 
 import { expect, test } from '@playwright/test';
 
+import { cspViolations, listenForCspViolations } from './setup/csp';
+
 const policyHeaderNames = [
   'x-frame-options',
   'x-content-type-options',
@@ -11,24 +13,6 @@ const policyHeaderNames = [
   'cross-origin-opener-policy',
   'cross-origin-resource-policy',
 ];
-
-function listenForCspViolations() {
-  document.addEventListener('securitypolicyviolation', (event) => {
-    type Violation = {
-      directive: string;
-      blockedURI: string;
-      sourceFile: string;
-      sample: string;
-    };
-    (window as Window & { __cspViolations?: Violation[] }).__cspViolations ??= [];
-    (window as Window & { __cspViolations?: Violation[] }).__cspViolations!.push({
-      directive: event.violatedDirective,
-      blockedURI: event.blockedURI,
-      sourceFile: event.sourceFile,
-      sample: event.sample,
-    });
-  });
-}
 
 test('sends security headers once on normal, localized, and missing routes', async ({ page }) => {
   const paths = ['/', '/es', '/security-missing-route'];
@@ -74,14 +58,12 @@ test('sends security headers on public assets', async ({ page }) => {
 });
 
 test('does not report CSP violations on localized pages or 404', async ({ page }) => {
-  await page.addInitScript(listenForCspViolations);
+  await listenForCspViolations(page);
   for (const path of ['/', '/es', '/security-missing-route']) {
     const response = await page.goto(path);
     expect(response?.headers()['content-security-policy']).toContain("frame-ancestors 'none'");
     await expect(page.locator('body')).toBeAttached();
-    const pageViolations = await page.evaluate(
-      () => (window as Window & { __cspViolations?: unknown[] }).__cspViolations ?? []
-    );
+    const pageViolations = await cspViolations(page);
     expect(pageViolations).toEqual([]);
   }
   const response = await page.goto('/');
@@ -102,9 +84,7 @@ test('does not report CSP violations on localized pages or 404', async ({ page }
   await expect(themeToggle).toHaveAttribute('aria-pressed', 'true');
   await themeToggle.click();
   await expect(themeToggle).toHaveAttribute('aria-pressed', 'false');
-  const interactionViolations = await page.evaluate(
-    () => (window as Window & { __cspViolations?: unknown[] }).__cspViolations ?? []
-  );
+  const interactionViolations = await cspViolations(page);
   expect(interactionViolations).toEqual([]);
 });
 
@@ -138,7 +118,7 @@ test('CSP hashes the rendered theme script and Base UI inline styles', async ({ 
 });
 
 test('does not report CSP violations while the flash toast is visible', async ({ page }) => {
-  await page.addInitScript(listenForCspViolations);
+  await listenForCspViolations(page);
   await page.context().addCookies([
     {
       name: 'lumen-flash',
@@ -150,8 +130,6 @@ test('does not report CSP violations while the flash toast is visible', async ({
   ]);
   await page.goto('/');
   await expect(page.getByText('Saved')).toBeVisible();
-  const violations = await page.evaluate(
-    () => (window as Window & { __cspViolations?: unknown[] }).__cspViolations ?? []
-  );
+  const violations = await cspViolations(page);
   expect(violations).toEqual([]);
 });

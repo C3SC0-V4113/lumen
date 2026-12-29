@@ -1,0 +1,9 @@
+---
+import NewPasswordPage from '@/features/auth/components/new-password-page.astro';
+import { loadNewPasswordPage } from '@/features/auth/server/pages';
+
+const page = await loadNewPasswordPage(Astro, 'reset');
+if (page instanceof Response) return page;
+---
+
+<NewPasswordPage lang="en" purpose="reset" page={page} />

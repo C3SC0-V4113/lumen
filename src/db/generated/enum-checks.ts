@@ -18,6 +18,7 @@ const checkedColumns = new Set([
   'entity_type',
   'stale_policy',
   'approvers',
+  'role',
 ]);
 
 const escapeValues = (values: readonly string[]) =>
