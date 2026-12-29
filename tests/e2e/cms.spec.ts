@@ -511,6 +511,8 @@ test('the shell breaks no content security rule and fits a 320px screen', async 
   await expect(page.getByRole('listbox')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('listbox')).toBeHidden();
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('combobox', { name: /Idioma/ })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
   await page.getByRole('button', { name: /^Cuenta/ }).click();

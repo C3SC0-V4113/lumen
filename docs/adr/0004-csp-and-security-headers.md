@@ -34,11 +34,14 @@ Browser evidence showed `style-src-attr` blocking Base UI's visually hidden lang
 opens. Their exact SHA-256 hashes are allowlisted. Unit tests calculate both Base UI hashes from the
 installed package; E2E hashes the rendered theme script and language input and checks that the active
 policy allows them. Source or dependency changes therefore require CSP review. The attribute policy
-uses `'unsafe-hashes'` plus one hash, not `'unsafe-inline'`, so other style attributes remain
-blocked. Browser E2E verifies the language popup, home pages, and visible toast emit no CSP
+uses `'unsafe-hashes'` plus the hashes of two known style attributes, not `'unsafe-inline'`, so other
+style attributes remain blocked: the hidden language input (`sha256-IW26Zm3u…`) and the sidebar
+widths that `SidebarProvider` renders on the server (`sha256-kKOePd+X…`). Browser E2E verifies the language popup, home pages, and visible toast emit no CSP
 violations.
 
 Base UI 1.10 changed both hashes: the stylesheet now also carries a static Scroll Area content rule,
 and the hidden language input uses the pinned visually hidden style. Both are fixed strings from the
-package, so the hashes were replaced (the 1.9 hashes are no longer allowlisted). The unit test hashes
-the concatenated stylesheet from the installed package, and E2E hashes the rendered input style.
+package, so the hashes were replaced (the 1.9 hashes are no longer allowlisted). Each Base UI hash has its own check: the unit test hashes the concatenated stylesheet from the
+installed package (element policy), and the E2E hashes the rendered hidden input attribute
+(attribute policy). The sidebar hash has no package source to read; the CMS shell E2E fails on a CSP
+violation if it changes.
