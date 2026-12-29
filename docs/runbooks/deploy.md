@@ -9,7 +9,7 @@ The `staging` GitHub environment requires:
   R2 Storage: Edit. Do not grant zone, DNS, user, or account-wide administration permissions.
 
 The workflow is triggered by pushes to `main`. It calls the reusable Quality and Playwright
-workflows as dependent jobs. The deploy job waits for both, builds the staging Worker, applies D1
+workflows as dependent jobs (Playwright covers Chromium, Firefox and WebKit). The deploy job waits for both, builds the staging Worker, applies D1
 migrations, deploys, and checks `https://lumen-staging.cescovalledev.workers.dev` and the primary
 response headers. Deploys are serialized and an active deploy is never cancelled by a newer push.
 Every deploy command must include `--env staging`; the top-level Wrangler environment is local-only
