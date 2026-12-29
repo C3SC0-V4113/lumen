@@ -23,6 +23,10 @@ Consult these guides before working on related tasks:
 
 <!-- BEGIN:purrfold-managed -->
 
+## Imports
+
+An import that leaves its feature (`src/features/<name>`) uses the `@/` alias, never `../../`. Inside one feature it stays relative (`./x`, `../shared/x`); neighbours elsewhere in `src/` stay relative too. Tests and scripts import `src` through `@/`. ESLint enforces it.
+
 ## Quality Gates
 
 Run these before claiming implementation complete:

@@ -44,6 +44,59 @@ const eslintConfig = defineConfig([
     },
   },
   {
+    // Imports that leave a feature (or climb two levels) use the `@/` alias; see AGENTS.md.
+    files: ['src/**/*.{js,jsx,ts,tsx,astro}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['../..', '../../**'],
+              message: 'Use the @/ alias instead of climbing two or more levels with ../../.',
+            },
+          ],
+        },
+      ],
+      // The core rule skips dynamic imports, so they get a selector of their own.
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'ImportExpression[source.value=/^\\.\\.\\/\\.\\.(\\/|$)/]',
+          message: 'Use the @/ alias instead of climbing two or more levels with ../../.',
+        },
+      ],
+    },
+  },
+  {
+    files: ['tests/**/*.{js,jsx,ts,tsx}', 'scripts/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/src', '**/src/**'],
+              message: 'Import from src with the @/ alias, not a relative path.',
+            },
+          ],
+        },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'ImportExpression[source.value=/(^|\\/)src(\\/|$)/]',
+          message: 'Import from src with the @/ alias, not a relative path.',
+        },
+        {
+          selector:
+            "CallExpression[callee.object.name='vi'][arguments.0.value=/^\\.{1,2}\\/.*(^|\\/)src(\\/|$)/]",
+          message: 'Mock src modules with the @/ alias, not a relative path.',
+        },
+      ],
+    },
+  },
+  {
     rules: {
       'no-console': ['error', { allow: ['warn', 'error'] }],
     },
