@@ -39,6 +39,8 @@ pnpm run dev
 ### CMS accounts
 
 `/cms/login` needs `BETTER_AUTH_SECRET`. Without it the public site works and the CMS stays closed.
+`/cms` answers 404 to anyone without a session; access rules and the permission table are in
+`docs/adr/0012-cms-guard-and-permissions.md`.
 There are no default accounts: the first admin comes from an invitation link printed once by a script.
 
 ```sh

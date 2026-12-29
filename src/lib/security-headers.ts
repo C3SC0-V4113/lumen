@@ -17,7 +17,8 @@ export const staticSecurityHeaders = {
 } as const;
 
 /**
- * For the CMS and every action, including redirects and refusals. One-time links carry their token
+ * For the CMS and every action, including redirects and refusals, and for every 404 of the site: the
+ * guard hides the CMS behind the normal 404, so these headers must not tell the two apart. One-time links carry their token
  * in the URL, so no other site may receive it. `no-referrer` would be stricter, but it also makes
  * browsers send `Origin: null` with same-origin form posts, which the origin check refuses.
  */
@@ -63,7 +64,7 @@ export function hardenResponse(response: Response, url: URL, siteEnv: string) {
   applySecurityHeaders(headers, url.protocol);
   const robotsTag = getRobotsTag(siteEnv);
   if (robotsTag) headers.set('X-Robots-Tag', robotsTag);
-  if (isPrivateRequest(url)) {
+  if (response.status === 404 || isPrivateRequest(url)) {
     for (const [name, value] of Object.entries(privateHeaders)) headers.set(name, value);
   }
   headers.set(

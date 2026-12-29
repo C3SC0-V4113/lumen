@@ -1,6 +1,7 @@
 import { SITE_ENV } from 'astro:env/server';
 import { defineMiddleware } from 'astro:middleware';
 
+import { guardRequest } from './features/auth/server/guard';
 import { getLocaleFromUrl } from './i18n';
 import {
   getHttpsRedirectLocation,
@@ -23,7 +24,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
   }
 
   try {
-    return hardenResponse(await next(), url, SITE_ENV);
+    const answer = await guardRequest(context);
+    // A refusal stays bare: Astro replaces it with the 404 page, which passes through here again.
+    if (answer?.status === 404) return answer;
+    return hardenResponse(answer ?? (await next()), url, SITE_ENV);
   } catch (error) {
     console.error(
       '[middleware] Request failed:',

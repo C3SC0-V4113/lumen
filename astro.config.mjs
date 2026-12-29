@@ -40,6 +40,8 @@ export default defineConfig({
             hash: 'sha256-5F9GrKBhqyaNOeYUtJnXqF6zx18El+yIK5QJdjPDOus=',
             kind: 'attribute',
           },
+          // The widths that SidebarProvider renders on the server.
+          { hash: 'sha256-kKOePd+XSgofXhfdp8aJqibkM13B8IGC4/cdAtgiztE=', kind: 'attribute' },
         ],
         resources: [
           { resource: "'self'", kind: 'element' },

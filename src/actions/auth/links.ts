@@ -16,7 +16,8 @@ import {
 import { getLocalizedPath, t, type Locale } from '@/i18n';
 import { FLASH_COOKIE_NAME, flashCookieOptions, flashCookieValue } from '@/lib/flash';
 
-import { guarded, requireAdmin, requireCsrf, requireEnvironment } from './guards';
+import { guarded, requireCsrf, requireEnvironment } from './guards';
+import { defineCmsAction } from '../define-cms-action';
 
 import type { NewPasswordInput } from '@/features/auth/shared/schemas';
 import type { ActionAPIContext } from 'astro:actions';
@@ -65,36 +66,33 @@ function linkUrl(path: '/cms/invite' | '/cms/reset', token: string, locale: Loca
 }
 
 /**
- * A refused write means that the target is not eligible or that the admin lost access meanwhile.
- * Checking the session again tells them apart. The response is the only place the link ever
- * appears.
+ * A refused write means that the target is not eligible or that the admin lost access meanwhile;
+ * `recheck` tells them apart. The response is the only place the link ever appears.
  */
-export const createInvitation = defineAction({
+export const createInvitation = defineCmsAction({
+  step: 'invitation creation',
+  permission: 'people.manage',
   input: createInvitationSchema,
-  handler: ({ locale, ...input }, context) =>
-    guarded('invitation creation', async () => {
-      const { db } = requireEnvironment(context);
-      const actor = await requireAdmin(context);
-      const link = await createInvitationLink(db, actor, input);
-      if (!link) {
-        await requireAdmin(context);
-        throw new ActionError({ code: 'CONFLICT' });
-      }
-      return { url: linkUrl('/cms/invite', link.token, locale), expiresAt: link.expiresAt };
-    }),
+  handler: async ({ locale, ...input }, _context, { db, actor, recheck }) => {
+    const link = await createInvitationLink(db, actor, input);
+    if (!link) {
+      await recheck();
+      throw new ActionError({ code: 'CONFLICT' });
+    }
+    return { url: linkUrl('/cms/invite', link.token, locale), expiresAt: link.expiresAt };
+  },
 });
 
-export const createPasswordReset = defineAction({
+export const createPasswordReset = defineCmsAction({
+  step: 'password reset creation',
+  permission: 'people.manage',
   input: createPasswordResetSchema,
-  handler: ({ userId, locale }, context) =>
-    guarded('password reset creation', async () => {
-      const { db } = requireEnvironment(context);
-      const actor = await requireAdmin(context);
-      const link = await createPasswordResetLink(db, actor, userId);
-      if (!link) {
-        await requireAdmin(context);
-        throw new ActionError({ code: 'NOT_FOUND' });
-      }
-      return { url: linkUrl('/cms/reset', link.token, locale), expiresAt: link.expiresAt };
-    }),
+  handler: async ({ userId, locale }, _context, { db, actor, recheck }) => {
+    const link = await createPasswordResetLink(db, actor, userId);
+    if (!link) {
+      await recheck();
+      throw new ActionError({ code: 'NOT_FOUND' });
+    }
+    return { url: linkUrl('/cms/reset', link.token, locale), expiresAt: link.expiresAt };
+  },
 });

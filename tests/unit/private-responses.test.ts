@@ -19,7 +19,11 @@ describe('private responses', () => {
     expect(isPrivateRequest(new URL(`https://lumen.test${path}`))).toBe(true);
   });
 
-  it.each(['/', '/es', '/cmsx', '/team/cms', '/%'])('treats %s as public', (path) => {
+  it.each(['/CMS', '/es/Cms/x', '/%2563ms', '/api/x'])('treats %s as private too', (path) => {
+    expect(isPrivateRequest(url(path))).toBe(true);
+  });
+
+  it.each(['/', '/es', '/cmsx', '/apis', '/team/cms', '/%'])('treats %s as public', (path) => {
     expect(isPrivateRequest(url(path))).toBe(false);
   });
 
@@ -35,6 +39,14 @@ describe('private responses', () => {
       expect(headers.get('Referrer-Policy')).toBe('same-origin');
       expect(headers.get('X-Frame-Options')).toBe('DENY');
     }
+  });
+
+  it('treats every 404 like a refused CMS page', () => {
+    const headersOf = (path: string) => [
+      ...hardenResponse(new Response('x', { status: 404 }), url(path), 'production').headers,
+    ];
+    expect(headersOf('/nope')).toEqual(headersOf('/cms'));
+    expect(headersOf('/nope')).toContainEqual(['cache-control', 'no-store']);
   });
 
   it('leaves public pages alone', () => {

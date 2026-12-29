@@ -1,0 +1,58 @@
+---
+import { CircleAlert } from 'lucide-react';
+
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { canSomewhere } from '@/features/auth/shared/permissions';
+import { t, type Locale } from '@/i18n';
+import CmsLayout from '@/layouts/cms.astro';
+
+import { ReviewCard, SpanishCard } from './attention';
+import { ContentSummary } from './content-summary';
+import { ProfileCard } from './profile-card';
+import { contentTotals } from '../server/overview';
+import { currentPerson, loadOverview } from '../server/shell';
+
+interface Props {
+  lang: Locale;
+}
+
+const { lang } = Astro.props;
+const overview = await loadOverview(Astro);
+const title = t(lang, 'cms.section.overview');
+const seesContent = canSomewhere(currentPerson(Astro).role, 'content.view');
+const description = seesContent ? 'cms.overview.description' : 'cms.overview.descriptionOwn';
+---
+
+<CmsLayout lang={lang} title={title} counts={contentTotals(overview)}>
+  <div class="flex flex-col gap-1">
+    <h1 class="text-3xl md:text-4xl">{title}</h1>
+    <p class="text-sm text-muted-foreground">{t(lang, description)}</p>
+  </div>
+  {!overview && (
+    <Alert variant="destructive">
+      <CircleAlert aria-hidden="true" />
+      <AlertTitle>{t(lang, 'cms.overview.error.title')}</AlertTitle>
+      <AlertDescription>{t(lang, 'cms.overview.error.description')}</AlertDescription>
+    </Alert>
+  )}
+  {overview?.profile && <ProfileCard lang={lang} state={overview.profile.state} />}
+  {(overview?.review || overview?.spanish) && (
+    <section aria-labelledby="attention" class="flex flex-col gap-4">
+      <h2 id="attention" class="text-xl">
+        {t(lang, 'cms.overview.attention')}
+      </h2>
+      <div class="grid items-start gap-4 lg:grid-cols-2">
+        {overview.review && <ReviewCard lang={lang} list={overview.review} />}
+        {overview.spanish && <SpanishCard lang={lang} list={overview.spanish} />}
+      </div>
+    </section>
+  )}
+  {overview?.content && (
+    <section aria-labelledby="content" class="flex flex-col gap-4">
+      <h2 id="content" class="text-xl">
+        {t(lang, 'cms.overview.content')}
+      </h2>
+      <ContentSummary lang={lang} content={overview.content} />
+    </section>
+  )}
+</CmsLayout>
