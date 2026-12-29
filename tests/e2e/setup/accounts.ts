@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { hashPassword } from '../../../src/features/auth/server/password';
+import { hashPassword } from '@/features/auth/server/password';
 
 /**
  * Creates the E2E accounts in the local database. The password is random for each run and comes

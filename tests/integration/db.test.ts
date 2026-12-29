@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { auditLog } from '../../src/db/schema';
-import { seed } from '../../src/db/seed';
+import { auditLog } from '@/db/schema';
+import { seed } from '@/db/seed';
+
 import { createTestDb } from '../helpers/db';
 
 describe('D1 schema migrations', () => {

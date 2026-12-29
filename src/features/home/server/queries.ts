@@ -1,8 +1,8 @@
-import { readLocalized, type Locale } from '../../content/server/snapshots';
-import { homeSchema } from '../../content/shared/schemas';
-import { listSourceOpenJobs } from '../../jobs/server/queries';
+import { readLocalized, type Locale } from '@/features/content/server/snapshots';
+import { homeSchema } from '@/features/content/shared/schemas';
+import { listSourceOpenJobs } from '@/features/jobs/server/queries';
 
-import type { Db } from '../../../db';
+import type { Db } from '@/db';
 
 export async function getPublishedHome(db: Db, locale: Locale) {
   const result = await readLocalized(db, 'home', 'home', locale, homeSchema);

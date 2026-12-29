@@ -1,10 +1,11 @@
+import { readLocalized, type Locale } from '@/features/content/server/snapshots';
+import { jobSchema } from '@/features/content/shared/schemas';
+import { getContentNotices } from '@/i18n/content';
+
 import { listPublishedJobs, listSourceOpenJobs } from './queries';
-import { getContentNotices } from '../../../i18n/content';
-import { readLocalized, type Locale } from '../../content/server/snapshots';
-import { jobSchema } from '../../content/shared/schemas';
 import { getApplyTarget, isDeadlineVisible, parseJobSlug } from '../shared/apply';
 
-import type { Db } from '../../../db';
+import type { Db } from '@/db';
 
 export type JobsIndexView = Awaited<ReturnType<typeof loadJobsIndex>>;
 export type JobView = NonNullable<Awaited<ReturnType<typeof loadJob>>>;

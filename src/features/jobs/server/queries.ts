@@ -1,8 +1,9 @@
-import { readLocalizedMany, type Locale } from '../../content/server/snapshots';
-import { jobSchema } from '../../content/shared/schemas';
+import { readLocalizedMany, type Locale } from '@/features/content/server/snapshots';
+import { jobSchema } from '@/features/content/shared/schemas';
+
 import { parseJobSlug } from '../shared/apply';
 
-import type { Db } from '../../../db';
+import type { Db } from '@/db';
 
 /*
  * Status always comes from the English snapshot, so a stale or

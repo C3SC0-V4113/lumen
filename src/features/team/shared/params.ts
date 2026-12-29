@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { disciplines } from '../../../db/enums';
+import { disciplines } from '@/db/enums';
 
 export type Discipline = (typeof disciplines)[number];
 

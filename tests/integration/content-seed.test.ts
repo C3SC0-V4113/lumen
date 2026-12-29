@@ -8,14 +8,15 @@ import {
   settings,
   teamMember,
   teamMemberTranslation,
-} from '../../src/db/schema';
-import { seed } from '../../src/db/seed';
-import { readLocalized } from '../../src/features/content/server/snapshots';
-import { teamListSchema } from '../../src/features/content/shared/schemas';
-import { getPublishedGame } from '../../src/features/games/server/queries';
-import { getPublishedHome } from '../../src/features/home/server/queries';
-import { listPublishedJobs } from '../../src/features/jobs/server/queries';
-import { getPublishedMember, listPublishedTeam } from '../../src/features/team/server/queries';
+} from '@/db/schema';
+import { seed } from '@/db/seed';
+import { readLocalized } from '@/features/content/server/snapshots';
+import { teamListSchema } from '@/features/content/shared/schemas';
+import { getPublishedGame } from '@/features/games/server/queries';
+import { getPublishedHome } from '@/features/home/server/queries';
+import { listPublishedJobs } from '@/features/jobs/server/queries';
+import { getPublishedMember, listPublishedTeam } from '@/features/team/server/queries';
+
 import { createTestDb } from '../helpers/db';
 
 describe('content snapshot seed', () => {

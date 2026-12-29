@@ -1,12 +1,12 @@
 ---
 import { env } from 'cloudflare:workers';
 
-import LocaleUnavailable from '../../../components/common/locale-unavailable.astro';
-import { getDb } from '../../../db';
-import JobDetail from '../../../features/jobs/components/job-detail.astro';
-import JobNotFound from '../../../features/jobs/components/job-not-found.astro';
-import { loadJob } from '../../../features/jobs/server/views';
-import { parseJobSlug } from '../../../features/jobs/shared/apply';
+import LocaleUnavailable from '@/components/common/locale-unavailable.astro';
+import { getDb } from '@/db';
+import JobDetail from '@/features/jobs/components/job-detail.astro';
+import JobNotFound from '@/features/jobs/components/job-not-found.astro';
+import { loadJob } from '@/features/jobs/server/views';
+import { parseJobSlug } from '@/features/jobs/shared/apply';
 
 const db = getDb(env.DB);
 // A malformed parameter is rejected before any lookup.

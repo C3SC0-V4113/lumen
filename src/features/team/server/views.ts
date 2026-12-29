@@ -1,13 +1,14 @@
+import { getPublishedGame } from '@/features/games/server/queries';
+import { listPublishedJobs, listSourceOpenJobs } from '@/features/jobs/server/queries';
+
 import { isMemberPublic, listPublishedTeam } from './queries';
-import { getPublishedGame } from '../../games/server/queries';
-import { listPublishedJobs, listSourceOpenJobs } from '../../jobs/server/queries';
 import { filterTeam, getNeighbors } from '../shared/filter';
 import { safeExternalUrl } from '../shared/links';
 import { parseMemberSlug, parseTeamParams } from '../shared/params';
 import { getContentNotices } from '../shared/presentation';
 
-import type { Db } from '../../../db';
-import type { Locale } from '../../content/server/snapshots';
+import type { Db } from '@/db';
+import type { Locale } from '@/features/content/server/snapshots';
 
 export type TeamIndexView = Awaited<ReturnType<typeof loadTeamIndex>>;
 export type PersonView = NonNullable<Awaited<ReturnType<typeof loadPerson>>>;

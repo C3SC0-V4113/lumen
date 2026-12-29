@@ -1,13 +1,13 @@
 import { SITE_ENV } from 'astro:env/server';
 import { defineMiddleware } from 'astro:middleware';
 
-import { guardRequest } from './features/auth/server/guard';
-import { getLocaleFromUrl } from './i18n';
+import { guardRequest } from '@/features/auth/server/guard';
+import { getLocaleFromUrl } from '@/i18n';
 import {
   getHttpsRedirectLocation,
   hardenResponse,
   renderErrorPageSafely,
-} from './lib/security-headers';
+} from '@/lib/security-headers';
 
 export const onRequest = defineMiddleware(async (context, next) => {
   const { url } = context;

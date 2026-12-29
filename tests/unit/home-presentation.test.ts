@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { getHomePresentation } from '../../src/features/home/shared/presentation';
+import { getHomePresentation } from '@/features/home/shared/presentation';
 
 describe('Home presentation status', () => {
   it('does not surface fallback or stale status for members outside the rendered preview', () => {

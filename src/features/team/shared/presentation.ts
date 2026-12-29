@@ -1,8 +1,8 @@
-import { tf, type Locale } from '../../../i18n';
+import { tf, type Locale } from '@/i18n';
 
 import type { Discipline } from './params';
 
-export { contentLang, getContentNotices } from '../../../i18n/content';
+export { contentLang, getContentNotices } from '@/i18n/content';
 
 export function getInitials(name: string): string {
   return name

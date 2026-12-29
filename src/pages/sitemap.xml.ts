@@ -1,9 +1,9 @@
 import { SITE_URL } from 'astro:env/server';
 import { env } from 'cloudflare:workers';
 
-import { getDb } from '../db';
-import { collectSitemapEntries } from '../features/seo/server/sitemap';
-import { buildSitemap } from '../lib/seo';
+import { getDb } from '@/db';
+import { collectSitemapEntries } from '@/features/seo/server/sitemap';
+import { buildSitemap } from '@/lib/seo';
 
 import type { APIRoute } from 'astro';
 

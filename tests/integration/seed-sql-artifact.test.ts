@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import { seed } from '@/db/seed';
+
 import { generateSeedSql, serializeSeedQuery } from '../../scripts/seed-sql';
-import { seed } from '../../src/db/seed';
 import { createTestDb } from '../helpers/db';
 
 import type Database from 'better-sqlite3';

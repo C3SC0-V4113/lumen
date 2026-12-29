@@ -1,5 +1,5 @@
-import type { darkBackgrounds, lightBackgrounds, textColors } from '../../../db/enums';
-import type { homeSchema } from '../../content/shared/schemas';
+import type { darkBackgrounds, lightBackgrounds, textColors } from '@/db/enums';
+import type { homeSchema } from '@/features/content/shared/schemas';
 import type { z } from 'zod';
 
 export type HomeSection = z.infer<typeof homeSchema>['sections'][number];

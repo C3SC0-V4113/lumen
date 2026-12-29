@@ -1,5 +1,5 @@
-import { formatDate } from '../../../i18n/date';
-import { mailtoHref, parseMailbox } from '../../../lib/mailto';
+import { formatDate } from '@/i18n/date';
+import { mailtoHref, parseMailbox } from '@/lib/mailto';
 
 export type ApplyTarget =
   { kind: 'link'; href: string } | { kind: 'email'; href: string; address: string };

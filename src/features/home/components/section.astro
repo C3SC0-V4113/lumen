@@ -1,12 +1,13 @@
 ---
 import { ArrowRight } from 'lucide-react';
 
+import RichText from '@/components/common/rich-text.astro';
+import { buttonVariants } from '@/components/ui/button';
+import { TeamAvatar } from '@/features/team/components/team-avatar';
+import { getInitials } from '@/features/team/shared/presentation';
+import { getLocalizedPath, t, type Locale } from '@/i18n';
+
 import Hero from './hero.astro';
-import RichText from '../../../components/common/rich-text.astro';
-import { buttonVariants } from '../../../components/ui/button';
-import { getLocalizedPath, t, type Locale } from '../../../i18n';
-import { TeamAvatar } from '../../team/components/team-avatar';
-import { getInitials } from '../../team/shared/presentation';
 import { sectionColorClasses } from '../shared/section-colors';
 
 import type { HomeSection } from '../shared/section-colors';

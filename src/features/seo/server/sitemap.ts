@@ -1,12 +1,12 @@
-import { locales } from '../../../db/enums';
-import { getPublishedGame } from '../../games/server/queries';
-import { listPublishedJobs } from '../../jobs/server/queries';
-import { readEmbargo } from '../../press-kit/server/views';
-import { listPublishedTeam } from '../../team/server/queries';
+import { locales } from '@/db/enums';
+import { getPublishedGame } from '@/features/games/server/queries';
+import { listPublishedJobs } from '@/features/jobs/server/queries';
+import { readEmbargo } from '@/features/press-kit/server/views';
+import { listPublishedTeam } from '@/features/team/server/queries';
 
-import type { Db } from '../../../db';
-import type { Locale } from '../../../i18n';
-import type { SitemapEntry } from '../../../lib/seo';
+import type { Db } from '@/db';
+import type { Locale } from '@/i18n';
+import type { SitemapEntry } from '@/lib/seo';
 
 /**
  * Lists what each locale actually serves: published snapshots only, no drafts, and the press kit

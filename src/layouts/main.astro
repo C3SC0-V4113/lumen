@@ -1,10 +1,10 @@
 ---
-import '../styles/global.css';
+import '@/styles/global.css';
 import { SITE_URL } from 'astro:env/server';
 
-import { FlashToast } from '../components/common/flash-toast';
-import Prefs from '../components/common/prefs';
-import { t } from '../i18n';
+import { FlashToast } from '@/components/common/flash-toast';
+import Prefs from '@/components/common/prefs';
+import { t } from '@/i18n';
 
 interface Props {
   surface?: 'site' | 'cms';

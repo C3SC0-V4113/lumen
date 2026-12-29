@@ -1,6 +1,6 @@
 import { SITE_ENV, SITE_URL } from 'astro:env/server';
 
-import { buildRobotsTxt } from '../lib/seo';
+import { buildRobotsTxt } from '@/lib/seo';
 
 import type { APIRoute } from 'astro';
 

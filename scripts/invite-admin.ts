@@ -7,15 +7,16 @@ import { parseArgs } from 'node:util';
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 
-import { serializeSeedQuery } from './seed-sql';
-import * as schema from '../src/db/schema';
-import { randomToken } from '../src/features/auth/server/crypto';
-import { operatorInvitationStatements } from '../src/features/auth/server/links';
-import { createInvitationSchema } from '../src/features/auth/shared/schemas';
-import { getLocalizedPath } from '../src/i18n';
-import { shouldRedirectToHttps } from '../src/lib/security-headers';
+import * as schema from '@/db/schema';
+import { randomToken } from '@/features/auth/server/crypto';
+import { operatorInvitationStatements } from '@/features/auth/server/links';
+import { createInvitationSchema } from '@/features/auth/shared/schemas';
+import { getLocalizedPath } from '@/i18n';
+import { shouldRedirectToHttps } from '@/lib/security-headers';
 
-import type { Db } from '../src/db';
+import { serializeSeedQuery } from './seed-sql';
+
+import type { Db } from '@/db';
 
 /**
  * Creates an admin invitation without a signed-in admin: the first account, or a way back in when

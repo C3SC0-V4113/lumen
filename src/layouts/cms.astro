@@ -1,12 +1,12 @@
 ---
-import '../styles/global.css';
+import '@/styles/global.css';
 
-import { FlashToast } from '../components/common/flash-toast';
-import { CmsShell } from '../features/cms/components/cms-shell';
-import { loadShell } from '../features/cms/server/shell';
-import { t, type Locale } from '../i18n';
+import { FlashToast } from '@/components/common/flash-toast';
+import { CmsShell } from '@/features/cms/components/cms-shell';
+import { loadShell } from '@/features/cms/server/shell';
+import { t, type Locale } from '@/i18n';
 
-import type { NavCounts } from '../features/cms/shared/navigation';
+import type { NavCounts } from '@/features/cms/shared/navigation';
 
 interface Props {
   lang: Locale;

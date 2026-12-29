@@ -6,8 +6,9 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { invitation } from '../../src/db/schema';
-import { findInvitationEmail } from '../../src/features/auth/server/links';
+import { invitation } from '@/db/schema';
+import { findInvitationEmail } from '@/features/auth/server/links';
+
 import { createLocalD1 } from '../helpers/d1';
 
 // Each case starts the script in a process of its own.

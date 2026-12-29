@@ -1,15 +1,15 @@
 ---
 import { env } from 'cloudflare:workers';
 
-import { getDb } from '../../db';
-import Section from '../../features/home/components/section.astro';
-import { getPublishedHome } from '../../features/home/server/queries';
-import { getHomePresentation } from '../../features/home/shared/presentation';
-import { listPublishedTeam } from '../../features/team/server/queries';
-import { t } from '../../i18n';
-import Site from '../../layouts/site.astro';
+import { getDb } from '@/db';
+import Section from '@/features/home/components/section.astro';
+import { getPublishedHome } from '@/features/home/server/queries';
+import { getHomePresentation } from '@/features/home/shared/presentation';
+import { listPublishedTeam } from '@/features/team/server/queries';
+import { t } from '@/i18n';
+import Site from '@/layouts/site.astro';
 
-import type { HomeSection } from '../../features/home/shared/section-colors';
+import type { HomeSection } from '@/features/home/shared/section-colors';
 
 let home: Awaited<ReturnType<typeof getPublishedHome>> = null;
 let team: Awaited<ReturnType<typeof listPublishedTeam>> = [];

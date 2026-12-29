@@ -1,4 +1,12 @@
 import {
+  gameSchema,
+  homeSchema,
+  jobSchema,
+  memberSchema,
+  teamListSchema,
+} from '@/features/content/shared/schemas';
+
+import {
   contentRevision,
   game,
   gameTranslation,
@@ -21,13 +29,6 @@ import {
   teamMemberTranslation,
 } from '../schema';
 import { kaiBioEnV3, kaiBioEnV4, kaiBioEs, rich, team } from './data';
-import {
-  gameSchema,
-  homeSchema,
-  jobSchema,
-  memberSchema,
-  teamListSchema,
-} from '../../features/content/shared/schemas';
 import { locales, type entityTypes } from '../enums';
 
 import type { Db } from '../index';

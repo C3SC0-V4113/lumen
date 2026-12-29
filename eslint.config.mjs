@@ -9,6 +9,9 @@ import reactDoctor from 'eslint-plugin-react-doctor';
 import reactYouMightNotNeedAnEffect from 'eslint-plugin-react-you-might-not-need-an-effect';
 import testingLibraryPlugin from 'eslint-plugin-testing-library';
 import tseslint from 'typescript-eslint';
+
+import importAlias from './eslint-rules/import-alias.mjs';
+
 const eslintConfig = defineConfig([
   ...tseslint.configs.recommended,
   ...eslintPluginAstro.configs.recommended,
@@ -44,17 +47,33 @@ const eslintConfig = defineConfig([
     },
   },
   {
+    // Imports that leave a feature or top-level folder use the `@/` alias; see AGENTS.md.
+    files: ['src/**/*.{js,jsx,ts,tsx,astro}', 'tests/**/*.{js,jsx,ts,tsx}', 'scripts/**/*.ts'],
+    plugins: { local: { rules: { 'import-alias': importAlias } } },
+    rules: { 'local/import-alias': 'error' },
+  },
+  {
     rules: {
       'no-console': ['error', { allow: ['warn', 'error'] }],
     },
   },
   {
+    // Type-aware rules need real files in tsconfig.json. The virtual `<file>.astro/<n>.ts` blocks that
+    // Astro makes from <script> tags keep the processor's `project: null`, so they get the rest below.
     files: ['**/*.{ts,tsx,mts,cts}'],
+    ignores: ['**/*.astro/[0-9]*.ts'],
     languageOptions: {
       parserOptions: {
         project: './tsconfig.json',
       },
     },
+    rules: {
+      '@typescript-eslint/no-floating-promises': 'error',
+      '@typescript-eslint/no-misused-promises': 'error',
+    },
+  },
+  {
+    files: ['**/*.{ts,tsx,mts,cts}', '**/*.astro/[0-9]*.js'],
     rules: {
       '@typescript-eslint/consistent-type-imports': [
         'error',
@@ -63,8 +82,6 @@ const eslintConfig = defineConfig([
           fixStyle: 'inline-type-imports',
         },
       ],
-      '@typescript-eslint/no-floating-promises': 'error',
-      '@typescript-eslint/no-misused-promises': 'error',
     },
   },
   {

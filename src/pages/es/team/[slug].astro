@@ -1,13 +1,13 @@
 ---
 import { env } from 'cloudflare:workers';
 
-import LocaleUnavailable from '../../../components/common/locale-unavailable.astro';
-import { getDb } from '../../../db';
-import PersonNotFound from '../../../features/team/components/person-not-found.astro';
-import PersonProfile from '../../../features/team/components/person-profile.astro';
-import { isMemberPublic } from '../../../features/team/server/queries';
-import { loadPerson, loadPersonLocales } from '../../../features/team/server/views';
-import { parseMemberSlug } from '../../../features/team/shared/params';
+import LocaleUnavailable from '@/components/common/locale-unavailable.astro';
+import { getDb } from '@/db';
+import PersonNotFound from '@/features/team/components/person-not-found.astro';
+import PersonProfile from '@/features/team/components/person-profile.astro';
+import { isMemberPublic } from '@/features/team/server/queries';
+import { loadPerson, loadPersonLocales } from '@/features/team/server/views';
+import { parseMemberSlug } from '@/features/team/shared/params';
 
 const db = getDb(env.DB);
 // A malformed parameter is rejected before any lookup.

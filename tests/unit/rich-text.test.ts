@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { richTextSchema } from '../../src/features/content/shared/schemas';
+import { richTextSchema } from '@/features/content/shared/schemas';
 
 describe('rich text allowlist', () => {
   const text = (href: string) => ({

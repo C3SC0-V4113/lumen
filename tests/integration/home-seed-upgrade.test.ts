@@ -5,10 +5,10 @@ import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { describe, expect, it } from 'vitest';
 
-import * as schema from '../../src/db/schema';
-import { seed } from '../../src/db/seed';
+import * as schema from '@/db/schema';
+import { seed } from '@/db/seed';
 
-import type { Db } from '../../src/db';
+import type { Db } from '@/db';
 
 describe('Home seed upgrade from migration 0002', () => {
   it('preserves phase-three translations and seeds items and states idempotently after 0003', async () => {

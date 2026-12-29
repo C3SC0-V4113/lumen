@@ -1,9 +1,9 @@
 ---
 import { env } from 'cloudflare:workers';
 
-import { getDb } from '../../../db';
-import JobsIndex from '../../../features/jobs/components/jobs-index.astro';
-import { loadJobsIndex } from '../../../features/jobs/server/views';
+import { getDb } from '@/db';
+import JobsIndex from '@/features/jobs/components/jobs-index.astro';
+import { loadJobsIndex } from '@/features/jobs/server/views';
 
 const view = await loadJobsIndex(getDb(env.DB), 'es');
 ---
