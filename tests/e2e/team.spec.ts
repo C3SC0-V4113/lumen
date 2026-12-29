@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { waitForPreferencesHydration } from './setup/hydration';
+
 const noOverflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
@@ -391,6 +393,7 @@ test.describe('fix round 1', () => {
 
   test('keeps the filter and search when the language changes', async ({ page }) => {
     await page.goto('/team?discipline=art&q=MAR#team-results');
+    await waitForPreferencesHydration(page);
     await page.getByRole('combobox', { name: 'Language: EN' }).click();
     await page.getByRole('option', { name: 'Español' }).click();
     await expect(page).toHaveURL(/\/es\/team\?discipline=art&q=MAR#team-results$/);

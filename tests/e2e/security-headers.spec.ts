@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 
 import { cspViolations, listenForCspViolations } from './setup/csp';
+import { waitForPreferencesHydration } from './setup/hydration';
 
 const policyHeaderNames = [
   'x-frame-options',
@@ -76,6 +77,7 @@ test('does not report CSP violations on localized pages or 404', async ({ page }
   expect(policy).not.toContain('unpkg.com');
   await expect(page.locator('script[src*="unpkg.com"]')).toHaveCount(0);
 
+  await waitForPreferencesHydration(page);
   const language = page.getByRole('combobox', { name: 'Language' });
   await language.click();
   await expect(page.getByRole('listbox')).toBeVisible();

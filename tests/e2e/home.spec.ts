@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { waitForPreferencesHydration } from './setup/hydration';
+
 function captureDiagnostics(page: Page) {
   const warnings: string[] = [];
   const errors: string[] = [];
@@ -37,13 +39,6 @@ async function setFlashCookie(page: Page, message: { type: string; title: string
 async function waitForFlashHydration(page: Page) {
   await page.waitForFunction(() => {
     const island = document.querySelector('astro-island[component-url*="flash-toast"]');
-    return island !== null && !island.hasAttribute('ssr');
-  });
-}
-
-async function waitForPreferencesHydration(page: Page) {
-  await page.waitForFunction(() => {
-    const island = document.querySelector('astro-island[component-url*="prefs"]');
     return island !== null && !island.hasAttribute('ssr');
   });
 }

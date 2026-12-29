@@ -15,6 +15,13 @@ import type { APIContext } from 'astro';
 const secret = 'integration-test-value-with-enough-length';
 
 const origin = 'http://127.0.0.1';
+
+/**
+ * Astro 7.5 reads the build settings from the request state its pipeline puts on the context, so
+ * a hand-made context needs the same entry for `getActionContext` to name the action.
+ */
+const fetchState = Symbol.for('astro.fetchState');
+const manifest = { trailingSlash: 'ignore', buildFormat: 'directory' };
 const person = { email: 'person@example.com', password: 'a long enough phrase' };
 let local: Awaited<ReturnType<typeof createLocalD1>>;
 let sessionCookie: [string, string];
@@ -78,6 +85,7 @@ async function visit(path: string, method: string, returning: boolean) {
     cookies: {
       get: (name: string) => (cookies.has(name) ? { value: cookies.get(name) } : undefined),
     },
+    [fetchState]: { manifest },
     rewrite: async (to: string) => new Response(`${to} in ${locals.errorLocale}`),
   };
   const response = (await onRequest(context as unknown as APIContext, next)) as Response;

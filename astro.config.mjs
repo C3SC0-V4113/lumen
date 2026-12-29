@@ -33,11 +33,11 @@ export default defineConfig({
       styleDirective: {
         hashes: [
           {
-            hash: 'sha256-kLmvWqfziFavKtqHqRsb90f006UAK2Dmd0It5Iz2KFA=',
+            hash: 'sha256-oqqoJXYjm00P60AyVjP+k2DB1h8xACdejX3s6ewYTEc=',
             kind: 'element',
           },
           {
-            hash: 'sha256-5F9GrKBhqyaNOeYUtJnXqF6zx18El+yIK5QJdjPDOus=',
+            hash: 'sha256-IW26Zm3uOPj1X8GPa+9zdm6jmF8+P8lomaAM0NKPheg=',
             kind: 'attribute',
           },
           // The widths that SidebarProvider renders on the server.

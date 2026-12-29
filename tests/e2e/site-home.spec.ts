@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import { waitForPreferencesHydration } from './setup/hydration';
+
 async function tabToTarget(page: Page, target: Locator, maxTabs: number) {
   for (let tab = 0; tab < maxTabs; tab += 1) {
     await page.keyboard.press('Tab');
@@ -17,6 +19,7 @@ test('renders published home content in both locales and maps the locale switch 
     page.getByRole('heading', { name: 'A quiet game about bringing light back' })
   ).toBeVisible();
   await expect(page.getByText('Mar Ortega')).toBeVisible();
+  await waitForPreferencesHydration(page);
   await page.getByRole('combobox', { name: 'Language: EN' }).click();
   await page.getByRole('option', { name: 'Español' }).click();
   await expect(page).toHaveURL('/es');
