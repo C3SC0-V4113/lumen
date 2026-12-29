@@ -31,7 +31,7 @@ tester.run('import-alias', rule, {
     // The source root is the rule's own repository, not the directory ESLint runs from.
     { code: "import '../i18n';", filename: '/fixture/src/lib/a.ts' },
     ok("import '../i18n';", 'tests/unit/a.test.ts'),
-    ok("import { x } from '../ui/button';", 'src/components/common/a.astro/1.js'),
+    ok("import { x } from '../ui/button';", 'src/components/common/a.astro/1_1.js'),
     ok("import { x } from './x';", 'src/lib/a.ts'),
     ok("import { x } from '../shared/x';", 'src/features/team/components/a.tsx'),
     ok("import { x } from '../../shared/x';", 'src/features/team/components/deep/a.tsx'),
@@ -44,7 +44,7 @@ tester.run('import-alias', rule, {
     ok("import config from '../../astro.config.mjs';", 'tests/unit/a.test.ts'),
     ok('import(`../../${name}`);', 'src/lib/a.ts'),
     // An Astro <script> is linted as a virtual `<file>.astro/<n>.ts`: it resolves from the .astro file.
-    ok("import { x } from '../ui/button';", 'src/components/common/a.astro/0.ts'),
+    ok("import { x } from '../ui/button';", 'src/components/common/a.astro/1_0.ts'),
   ],
   invalid: [
     bad("import './i18n';", 'src/middleware.ts'),
@@ -67,7 +67,7 @@ tester.run('import-alias', rule, {
     bad("import '.././../index.astro';", 'src/pages/es/cms/invite.astro'),
     bad("vi['mock']('../../src/db');", 'tests/unit/a.test.ts'),
     bad("vi.doUnmock('../../src/db');", 'tests/unit/a.test.ts'),
-    bad("import '../../i18n';", 'src/components/common/a.astro/1.js'),
+    bad("import '../../i18n';", 'src/components/common/a.astro/1_1.js'),
     bad("import { x } from '../../../i18n';", 'src/features/team/components/a.tsx'),
     bad("import { x } from '../../components/ui/button';", 'src/features/team/components/a.tsx'),
     bad("import { x } from '../../content/server/x';", 'src/features/team/components/a.tsx'),
@@ -91,7 +91,7 @@ tester.run('import-alias', rule, {
     bad("vi.mock('../src/db/schema');", 'scripts/seed-sql.ts'),
     bad("import { x } from '../src/db/schema';", 'scripts/seed-sql.ts'),
     // The same checks inside an Astro <script> block.
-    bad("import { x } from '../../../i18n';", 'src/features/team/components/a.astro/0.ts'),
-    bad("import('../i18n');", 'src/pages/a.astro/0.ts'),
+    bad("import { x } from '../../../i18n';", 'src/features/team/components/a.astro/1_0.ts'),
+    bad("import('../i18n');", 'src/pages/a.astro/1_0.ts'),
   ],
 });

@@ -26,8 +26,9 @@ const MOCK_METHODS = new Set([
 // The repository root is where this file lives (one level up), whatever directory ESLint runs from.
 const DEFAULT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-// Astro hands each <script> block to ESLint as a virtual `<file>.astro/<n>.ts`; resolve from the .astro file.
-const realFilename = (filename) => filename.match(/^(.*\.astro)[\\/]\d+\.[jt]s$/)?.[1] ?? filename;
+// Astro hands each <script> block to ESLint as a virtual `<file>.astro/<block>_<n>.ts`; resolve from the .astro file.
+const realFilename = (filename) =>
+  filename.match(/^(.*\.astro)[\\/]\d+(?:_\d+)?\.[jt]s$/)?.[1] ?? filename;
 
 const topFolder = (relative) => {
   const parts = relative.split(path.sep);
