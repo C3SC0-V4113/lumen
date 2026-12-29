@@ -23,10 +23,6 @@ Consult these guides before working on related tasks:
 
 <!-- BEGIN:purrfold-managed -->
 
-## Imports
-
-An import that leaves its feature (`src/features/<name>`) uses the `@/` alias, never `../../`. Inside one feature it stays relative (`./x`, `../shared/x`); neighbours elsewhere in `src/` stay relative too. Tests and scripts import `src` through `@/`. ESLint enforces it.
-
 ## Quality Gates
 
 Run these before claiming implementation complete:
@@ -79,3 +75,8 @@ shadcn presets are supported through `--shadcn-args --preset <id>`.
 
 `CLAUDE.md` points to this file. `.claude/skills` should link to `.agents/skills`.
 <!-- END:purrfold-managed -->
+
+## Imports
+
+Imports that leave their feature (`src/features/<name>`) or their top-level `src/` folder use the `@/` alias (`@/components/ui/button`), and so does anything in `tests/` and `scripts/` that reaches `src`. Inside one feature, and between neighbours of one top-level folder (at most one `../`), they stay relative.
+`pnpm run lint` enforces this with `eslint-rules/import-alias.mjs`, which resolves each relative path (static, re-exported, dynamic and `import()`-type imports, `require`, `vi.mock`). It does not check `<script src="...">` attributes in `.astro` files.
