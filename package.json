@@ -46,11 +46,11 @@
     "@fontsource-variable/fraunces": "^5.3.0",
     "@fontsource-variable/instrument-sans": "^5.3.0",
     "@fontsource/jetbrains-mono": "^5.3.0",
-    "@hookform/resolvers": "7.0.29",
+    "@hookform/resolvers": "7.0.38",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "astro": "^7.5.3",
+    "astro": "^7.5.4",
     "better-auth": "1.7.32",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
@@ -104,7 +104,7 @@
     "react-doctor": "0.9.23",
     "shadcn": "^4.24.1",
     "tsx": "4.23.16",
-    "typescript-eslint": "8.77.0",
+    "typescript-eslint": "8.79.0",
     "vitest": "5.1.2",
     "wrangler": "4.177.0"
   }
